@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Xiaozhi AI Robot v6.0</title>
+    <title>Xiaozhi AI Robot v6.2 - Groq Extended</title>
     <style>
         :root {
             --bg: #05070a;
@@ -13,6 +13,7 @@
             --green: #238636;
             --blue: #1f6feb;
             --red: #da3633;
+            --muted: #8b949e;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
         body {
@@ -45,6 +46,8 @@
             border: 1px solid #30363d;
             font-weight: bold;
         }
+        .badge.online { color: #3fb950; border-color: #238636; }
+        .badge.err { color: #ff7b72; border-color: #da3633; }
 
         /* KHU VỰC GƯƠNG MẶT ROBOT */
         .face-area {
@@ -57,6 +60,7 @@
             padding: 15px;
             position: relative;
             z-index: 1;
+            cursor: pointer;
         }
 
         .eyes-row {
@@ -106,7 +110,7 @@
         /* HỘP HIỂN THỊ LỜI NÓI & BÁO LỖI */
         .reply-box {
             margin-top: 24px;
-            background: rgba(18, 23, 33, 0.9);
+            background: rgba(18, 23, 33, 0.92);
             border: 1px solid #30363d;
             padding: 12px 16px;
             border-radius: 12px;
@@ -115,10 +119,12 @@
             text-align: center;
             width: 100%;
             max-width: 460px;
-            min-height: 60px;
+            min-height: 64px;
+            max-height: 155px;
+            overflow-y: auto;
             line-height: 1.45;
             word-break: break-word;
-            pointer-events: none;
+            cursor: text;
         }
         .reply-box.error { border-color: #ff6b6b; color: #ff8787; background: rgba(60, 15, 15, 0.85); }
         .reply-box.success { border-color: #3fb950; color: #7ee787; }
@@ -140,17 +146,22 @@
             background: #161b22;
             color: #fff;
             font-size: 0.95rem;
+            outline: none;
         }
+        .chat-input-bar input:focus { border-color: #58a6ff; }
         .btn {
             background: #21262d;
             color: #fff;
             border: 1px solid #3c444d;
-            padding: 11px 14px;
+            padding: 10px 13px;
             border-radius: 10px;
-            font-size: 0.9rem;
+            font-size: 0.88rem;
             font-weight: bold;
             cursor: pointer;
+            transition: opacity 0.15s;
         }
+        .btn:active { opacity: 0.8; }
+        .btn.sm { padding: 6px 10px; font-size: 0.8rem; }
         .btn.green { background: var(--green); border-color: #2ea043; }
         .btn.blue { background: var(--blue); border-color: #388bfd; }
         .btn.red { background: var(--red); border-color: #f85149; }
@@ -179,7 +190,7 @@
         }
         .settings-panel.open { display: flex; }
         .settings-box {
-            width: 100%; max-width: 480px;
+            width: 100%; max-width: 500px;
             margin: 0 auto;
             background: var(--panel);
             border: 1px solid #30363d;
@@ -188,40 +199,55 @@
         }
         .field { margin-bottom: 12px; }
         .field label { display: block; margin-bottom: 5px; font-size: 0.85rem; color: #9ba5b0; }
-        .field input, .field textarea {
+        .field input, .field select, .field textarea {
             width: 100%; padding: 10px;
             background: #0d1117; border: 1px solid #3c444d;
-            color: #fff; border-radius: 8px; font-size: 0.92rem;
+            color: #fff; border-radius: 8px; font-size: 0.9rem;
+            font-family: inherit;
         }
+        .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .diag-box {
             background: #0d1117; border: 1px solid #30363d;
             padding: 10px; border-radius: 8px; font-size: 0.84rem;
-            margin-bottom: 12px; line-height: 1.4;
+            margin-bottom: 12px; line-height: 1.45; color: #c9d1d9;
         }
+        .face-chip-list {
+            display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;
+        }
+        .face-chip {
+            display: inline-flex; align-items: center; gap: 6px;
+            background: #161b22; border: 1px solid #30363d;
+            padding: 4px 10px; border-radius: 16px; font-size: 0.8rem;
+        }
+        .face-chip button {
+            background: none; border: none; color: #ff7b72;
+            cursor: pointer; font-weight: bold; font-size: 0.85rem;
+        }
+        .hint { font-size: 0.78rem; color: var(--muted); margin-top: 4px; line-height: 1.35; }
     </style>
 </head>
 <body>
 
-    <!-- THẺ CAMERA CHẠY NGẦM HOÀN TOÀN TRÁNH ĐEN MÀN HÌNH -->
+    <!-- THẺ CAMERA CHẠY NGẦM -->
     <video id="cam-video" autoplay playsinline muted style="display:none;"></video>
     <canvas id="cam-canvas" style="display:none;"></canvas>
 
     <!-- THANH TRÊN CÙNG -->
     <div class="top-bar">
-        <span class="badge" id="ai-badge">🤖 AI: Chờ kết nối</span>
-        <span style="color:#8b949e;">Ver 6.0 (CORS Fixed)</span>
+        <span class="badge" id="ai-badge">🤖 Groq: Chờ kết nối</span>
+        <span style="color:var(--muted);" id="stt-mode-label">STT: WebSpeech</span>
     </div>
 
     <!-- KHU VỰC MẮT ROBOT -->
-    <div class="face-area" id="face-area" onclick="startVoiceInput()">
+    <div class="face-area" id="face-area" onclick="handleFaceClick(event)">
         <div class="eyes-row" id="eyes-row">
             <div class="eye" id="eye-l"></div>
             <div class="eye" id="eye-r"></div>
         </div>
         <div class="mouth"></div>
 
-        <div class="reply-box" id="reply-box">
-            Chào anh Hoàng! Hãy bấm nút <b>[⚙️ Cài đặt API]</b> bên dưới để dán Gemini API Key và kiểm tra kết nối ngay nhé.
+        <div class="reply-box" id="reply-box" onclick="event.stopPropagation()">
+            Chào anh Hoàng! Bấm nút <b>[⚙️ Cài đặt API]</b> để dán Groq API Key (<code>gsk_...</code>) và cấu hình giọng nói nhé.
         </div>
     </div>
 
@@ -233,7 +259,7 @@
 
     <!-- CÁC NÚT ĐIỀU KHIỂN DƯỚI ĐÁY -->
     <div class="bottom-nav">
-        <button type="button" class="btn green" onclick="startVoiceInput()">🎤 Nói chuyện</button>
+        <button type="button" class="btn green" id="btn-mic" onclick="toggleVoiceInput()">🎤 Nói chuyện</button>
         <button type="button" class="btn" onclick="openFaceEnroll()">📸 Nhớ mặt</button>
         <button type="button" class="btn blue" onclick="openSettingsPanel()">⚙️ Cài đặt API</button>
     </div>
@@ -242,48 +268,123 @@
     <div class="settings-panel" id="settings-panel">
         <div class="settings-box">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid #30363d; padding-bottom:10px;">
-                <h3>⚙️ Cấu hình Google Gemini AI</h3>
-                <button type="button" class="btn" onclick="closeSettingsPanel()">Đóng ✖</button>
+                <h3>⚙️ Cấu hình Groq AI</h3>
+                <button type="button" class="btn sm" onclick="closeSettingsPanel()">Đóng ✖</button>
             </div>
 
             <div class="field">
-                <label>🔑 Google Gemini API Key (Lấy tại aistudio.google.com):</label>
-                <input type="text" id="inp-gemini" placeholder="Dán mã AIzaSy... vào đây">
+                <label>🔑 Groq API Key (Lấy tại console.groq.com):</label>
+                <input type="password" id="inp-groq" placeholder="Dán mã gsk_... vào đây">
             </div>
 
-            <div class="field">
-                <label>🧠 Thông tin Chủ nhân:</label>
-                <input type="text" id="inp-facts" placeholder="Ví dụ: Chủ nhân tên Hoàng, thích uống cà phê...">
-            </div>
+            <div class="row-2">
+                <div class="field">
+                    <label>⚡ Model Chat (LLM):</label>
+                    <select id="inp-model">
+                        <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
+                        <option value="llama-3.1-8b-instant">llama-3.1-8b-instant</option>
+                        <option value="qwen/qwen3-32b">qwen/qwen3-32b</option>
+                        <option value="gemma2-9b-it">gemma2-9b-it</option>
+                    </select>
+                </div>
 
-            <div class="field">
-                <label>📸 Tên người đứng trước Camera (Nhận diện khuôn mặt):</label>
-                <div style="display:flex; gap:6px;">
-                    <input type="text" id="inp-person-name" placeholder="Ví dụ: Anh Nam">
-                    <button type="button" class="btn green" onclick="captureAndSaveFace()">Chụp & Nhớ</button>
+                <div class="field">
+                    <label>🎙️ Bộ nhận diện giọng nói (STT):</label>
+                    <select id="inp-stt-mode">
+                        <option value="webspeech">Trình duyệt (WebSpeech)</option>
+                        <option value="whisper">Groq Whisper (Audio API)</option>
+                    </select>
                 </div>
             </div>
 
+            <div class="row-2">
+                <div class="field">
+                    <label>🎧 Model Whisper STT:</label>
+                    <select id="inp-whisper-model">
+                        <option value="whisper-large-v3-turbo">whisper-large-v3-turbo</option>
+                        <option value="whisper-large-v3">whisper-large-v3</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>🌡️ Độ sáng tạo (Temperature):</label>
+                    <select id="inp-temp">
+                        <option value="0.3">0.3 (Chính xác, gọn)</option>
+                        <option value="0.7">0.7 (Tự nhiên, thân thiện)</option>
+                        <option value="1.0">1.0 (Hóm hỉnh, đa dạng)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="field">
+                <label>🧠 Thông tin Chủ nhân & Vai trò Robot:</label>
+                <textarea id="inp-facts" rows="2" placeholder="Ví dụ: Chủ nhân tên Hoàng, kỹ thuật viên, thích thẳng thắn và thực tế..."></textarea>
+            </div>
+
+            <div class="field">
+                <label>📸 Lưu ảnh khuôn mặt cục bộ:</label>
+                <div style="display:flex; gap:6px;">
+                    <input type="text" id="inp-person-name" placeholder="Ví dụ: Anh Hoàng">
+                    <button type="button" class="btn green" onclick="captureAndSaveFace()">Chụp & Lưu</button>
+                </div>
+                <div class="face-chip-list" id="face-chip-list"></div>
+                <div class="hint">Lưu ý: Các model chat text trên Groq hiện chưa nhận diện khuôn mặt trực tiếp từ ảnh như model Vision.</div>
+            </div>
+
             <div class="diag-box" id="diag-box">
-                📌 dán mã Key vào ô trên $\to$ Bấm nút <b>"🧪 Kiểm tra API"</b> để xem Key hoạt động không nhé.
+                📌 Dán mã Key <code>gsk_...</code> vào ô trên → Bấm <b>"🧪 Kiểm tra API"</b> để test kết nối.
             </div>
 
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="btn green" onclick="saveAllSettings()">💾 Lưu & Đóng</button>
                 <button type="button" class="btn blue" onclick="runApiDiagnostics()">🧪 Kiểm tra API</button>
-                <button type="button" class="btn red" onclick="resetStorage()">🗑️ Xóa bộ nhớ</button>
+                <button type="button" class="btn" onclick="clearChatHistory()">🧹 Xóa chat</button>
+                <button type="button" class="btn red" onclick="resetStorage()">🗑️ Xóa tất cả</button>
             </div>
         </div>
     </div>
 
 <script>
     const STORE = {
-        GEMINI: 'v6_gemini_key',
+        GROQ: 'v6_groq_key',
+        MODEL: 'v6_groq_model',
+        STT_MODE: 'v6_groq_stt_mode',
+        WHISPER_MODEL: 'v6_groq_whisper_model',
+        TEMP: 'v6_groq_temp',
         FACTS: 'v6_facts',
         CHATS: 'v6_chats',
         FACES: 'v6_faces'
     };
 
+    const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
+    const GROQ_AUDIO_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
+
+    const DEFAULTS = {
+        MODEL: 'llama-3.3-70b-versatile',
+        STT_MODE: 'webspeech',
+        WHISPER_MODEL: 'whisper-large-v3-turbo',
+        TEMP: '0.7'
+    };
+
+    const faceArea = document.getElementById('face-area');
+    const eyeL = document.getElementById('eye-l');
+    const eyeR = document.getElementById('eye-r');
+    const replyBox = document.getElementById('reply-box');
+    const aiBadge = document.getElementById('ai-badge');
+    const sttModeLabel = document.getElementById('stt-mode-label');
+    const settingsPanel = document.getElementById('settings-panel');
+    const diagBox = document.getElementById('diag-box');
+    const faceChipList = document.getElementById('face-chip-list');
+    const camVideo = document.getElementById('cam-video');
+    const camCanvas = document.getElementById('cam-canvas');
+
+    let camStream = null;
+    let isListening = false;
+    let recognition = null;
+    let mediaRecorder = null;
+    let audioChunks = [];
+
+    // --- 1. TIỆN ÍCH LƯU TRỮ ---
     function getList(key) {
         try {
             const raw = localStorage.getItem(key);
@@ -297,13 +398,476 @@
     }
 
     function addChatLog(role, text) {
+        if (!text || !text.trim()) return;
         try {
             let list = getList(STORE.CHATS);
-            list.push({ role, text });
-            if (list.length > 10) list = list.slice(-10);
+            list.push({ role, text: text.trim() });
+            if (list.length > 14) list = list.slice(-14);
             localStorage.setItem(STORE.CHATS, JSON.stringify(list));
         } catch (e) {}
     }
 
-    const faceArea = document.getElementById('face-area');
-    const 
+    function clearChatHistory() {
+        localStorage.removeItem(STORE.CHATS);
+        diagBox.innerHTML = '🧹 Đã xóa lịch sử hội thoại.';
+    }
+
+    function getConfig() {
+        return {
+            key: (localStorage.getItem(STORE.GROQ) || '').trim(),
+            model: localStorage.getItem(STORE.MODEL) || DEFAULTS.MODEL,
+            sttMode: localStorage.getItem(STORE.STT_MODE) || DEFAULTS.STT_MODE,
+            whisperModel: localStorage.getItem(STORE.WHISPER_MODEL) || DEFAULTS.WHISPER_MODEL,
+            temp: parseFloat(localStorage.getItem(STORE.TEMP) || DEFAULTS.TEMP),
+            facts: (localStorage.getItem(STORE.FACTS) || '').trim()
+        };
+    }
+
+    // --- 2. HIỆU ỨNG MẮT & TRẠNG THÁI ---
+    setInterval(() => {
+        if (faceArea.classList.contains('speaking')) return;
+        eyeL.classList.add('blink');
+        eyeR.classList.add('blink');
+        setTimeout(() => {
+            eyeL.classList.remove('blink');
+            eyeR.classList.remove('blink');
+        }, 160);
+    }, 3600);
+
+    function setMood(mood) {
+        faceArea.classList.remove('listening', 'thinking', 'speaking');
+        if (mood) faceArea.classList.add(mood);
+    }
+
+    function setReply(htmlText, type = '') {
+        replyBox.className = 'reply-box' + (type ? ' ' + type : '');
+        replyBox.innerHTML = htmlText;
+    }
+
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function updateStatusBar() {
+        const cfg = getConfig();
+        if (cfg.key && cfg.key.startsWith('gsk_')) {
+            aiBadge.textContent = `🤖 ${cfg.model.split('/').pop()}`;
+            aiBadge.className = 'badge online';
+        } else if (cfg.key) {
+            aiBadge.textContent = '🤖 Groq: Key lạ';
+            aiBadge.className = 'badge';
+        } else {
+            aiBadge.textContent = '🤖 Groq: Chưa có Key';
+            aiBadge.className = 'badge err';
+        }
+        sttModeLabel.textContent = cfg.sttMode === 'whisper' ? 'STT: Whisper' : 'STT: WebSpeech';
+    }
+
+    // --- 3. CÀI ĐẶT & KIỂM TRA API ---
+    function renderFaceChips() {
+        const faces = getList(STORE.FACES);
+        if (!faces.length) {
+            faceChipList.innerHTML = '<span class="hint">Chưa có khuôn mặt nào được lưu.</span>';
+            return;
+        }
+        faceChipList.innerHTML = faces.map((f, idx) =>
+            `<span class="face-chip">👤 ${escapeHtml(f.name)} <button type="button" title="Xóa" onclick="removeFace(${idx})">×</button></span>`
+        ).join('');
+    }
+
+    function removeFace(index) {
+        const faces = getList(STORE.FACES);
+        faces.splice(index, 1);
+        localStorage.setItem(STORE.FACES, JSON.stringify(faces));
+        renderFaceChips();
+    }
+
+    function openSettingsPanel() {
+        const cfg = getConfig();
+        document.getElementById('inp-groq').value = cfg.key;
+        document.getElementById('inp-model').value = cfg.model;
+        document.getElementById('inp-stt-mode').value = cfg.sttMode;
+        document.getElementById('inp-whisper-model').value = cfg.whisperModel;
+        document.getElementById('inp-temp').value = String(cfg.temp);
+        document.getElementById('inp-facts').value = cfg.facts;
+        renderFaceChips();
+        settingsPanel.classList.add('open');
+    }
+
+    function closeSettingsPanel() {
+        settingsPanel.classList.remove('open');
+    }
+
+    function saveAllSettings() {
+        const key = document.getElementById('inp-groq').value.trim();
+        const model = document.getElementById('inp-model').value;
+        const sttMode = document.getElementById('inp-stt-mode').value;
+        const whisperModel = document.getElementById('inp-whisper-model').value;
+        const temp = document.getElementById('inp-temp').value;
+        const facts = document.getElementById('inp-facts').value.trim();
+
+        if (key) localStorage.setItem(STORE.GROQ, key);
+        else localStorage.removeItem(STORE.GROQ);
+
+        localStorage.setItem(STORE.MODEL, model);
+        localStorage.setItem(STORE.STT_MODE, sttMode);
+        localStorage.setItem(STORE.WHISPER_MODEL, whisperModel);
+        localStorage.setItem(STORE.TEMP, temp);
+
+        if (facts) localStorage.setItem(STORE.FACTS, facts);
+        else localStorage.removeItem(STORE.FACTS);
+
+        updateStatusBar();
+        closeSettingsPanel();
+        setReply(`Đã lưu cấu hình Groq (<b>${escapeHtml(model)}</b>)! Bấm vào mặt robot hoặc gõ câu hỏi nhé.`, 'success');
+    }
+
+    function resetStorage() {
+        Object.values(STORE).forEach(k => localStorage.removeItem(k));
+        document.getElementById('inp-groq').value = '';
+        document.getElementById('inp-model').value = DEFAULTS.MODEL;
+        document.getElementById('inp-stt-mode').value = DEFAULTS.STT_MODE;
+        document.getElementById('inp-whisper-model').value = DEFAULTS.WHISPER_MODEL;
+        document.getElementById('inp-temp').value = DEFAULTS.TEMP;
+        document.getElementById('inp-facts').value = '';
+        document.getElementById('inp-person-name').value = '';
+        renderFaceChips();
+        updateStatusBar();
+        diagBox.innerHTML = '🗑️ Đã xóa toàn bộ cài đặt, lịch sử và dữ liệu lưu trữ.';
+    }
+
+    async function runApiDiagnostics() {
+        const key = document.getElementById('inp-groq').value.trim();
+        const model = document.getElementById('inp-model').value;
+        if (!key) {
+            diagBox.innerHTML = '⚠️ Bạn chưa dán Groq API Key vào ô phía trên.';
+            return;
+        }
+        diagBox.innerHTML = `⏳ Đang kiểm tra Chat API (<code>${escapeHtml(model)}</code>)...`;
+        try {
+            const res = await fetch(GROQ_CHAT_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${key}`
+                },
+                body: JSON.stringify({
+                    model,
+                    messages: [{ role: 'user', content: 'Trả lời ngắn gọn 1 câu: Kết nối OK.' }],
+                    max_tokens: 50,
+                    temperature: 0.2
+                })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error?.message || `HTTP ${res.status}`);
+            }
+            const reply = data.choices?.[0]?.message?.content?.trim() || 'OK';
+            localStorage.setItem(STORE.GROQ, key);
+            localStorage.setItem(STORE.MODEL, model);
+            updateStatusBar();
+            diagBox.innerHTML = `✅ <b>Kết nối Groq thành công!</b><br>Phản hồi: <i>"${escapeHtml(reply)}"</i>`;
+        } catch (err) {
+            diagBox.innerHTML = `❌ <b>Lỗi kết nối Groq:</b> ${escapeHtml(err.message)}`;
+        }
+    }
+
+    // --- 4. CAMERA & LƯU KHUÔN MẶT CỤC BỘ ---
+    async function ensureCamera() {
+        if (camStream) return true;
+        try {
+            camStream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'user', width: 320, height: 240 },
+                audio: false
+            });
+            camVideo.srcObject = camStream;
+            await new Promise(r => camVideo.onloadedmetadata = r);
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function grabFrameBase64() {
+        if (!camStream || !camVideo.videoWidth) return null;
+        camCanvas.width = 320;
+        camCanvas.height = 240;
+        const ctx = camCanvas.getContext('2d');
+        ctx.drawImage(camVideo, 0, 0, 320, 240);
+        return camCanvas.toDataURL('image/jpeg', 0.7).split(',')[1];
+    }
+
+    function openFaceEnroll() {
+        openSettingsPanel();
+        ensureCamera();
+        document.getElementById('inp-person-name').focus();
+    }
+
+    async function captureAndSaveFace() {
+        const name = document.getElementById('inp-person-name').value.trim();
+        if (!name) {
+            diagBox.innerHTML = '⚠️ Hãy nhập tên người cần lưu trước khi chụp.';
+            return;
+        }
+        diagBox.innerHTML = '📷 Đang mở camera và chụp ảnh...';
+        const ok = await ensureCamera();
+        if (!ok) {
+            diagBox.innerHTML = '❌ Không truy cập được Camera. Hãy kiểm tra quyền Camera trên trình duyệt.';
+            return;
+        }
+        setTimeout(() => {
+            const b64 = grabFrameBase64();
+            if (!b64) {
+                diagBox.innerHTML = '❌ Chưa lấy được khung hình từ Camera, thử bấm lại nhé.';
+                return;
+            }
+            let faces = getList(STORE.FACES);
+            faces = faces.filter(f => f.name.toLowerCase() !== name.toLowerCase());
+            faces.push({ name, image: b64 });
+            if (faces.length > 5) faces = faces.slice(-5);
+            localStorage.setItem(STORE.FACES, JSON.stringify(faces));
+            document.getElementById('inp-person-name').value = '';
+            renderFaceChips();
+            diagBox.innerHTML = `✅ Đã lưu ảnh mẫu của <b>${escapeHtml(name)}</b> vào bộ nhớ cục bộ.`;
+        }, 400);
+    }
+
+    // --- 5. GIAO TIẾP GROQ CHAT ---
+    async function askGroq(userText) {
+        const cfg = getConfig();
+        if (!cfg.key) {
+            setReply('Chưa có Groq API Key! Bấm <b>[⚙️ Cài đặt API]</b> để nhập mã <code>gsk_...</code> nhé.', 'error');
+            return;
+        }
+
+        setMood('thinking');
+        setReply('🤔 Đang suy nghĩ...');
+        addChatLog('user', userText);
+
+        const factsText = cfg.facts || 'Chủ nhân tên Hoàng.';
+        const history = getList(STORE.CHATS).slice(-9, -1).map(m => ({
+            role: m.role === 'user' ? 'user' : 'assistant',
+            content: m.text
+        }));
+
+        const systemPrompt = `Bạn là Xiaozhi, trợ lý robot thông minh để bàn.
+Thông tin chủ nhân & bối cảnh: ${factsText}
+Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (thường 1-3 câu), hạn chế ký tự markdown đặc biệt để đọc thành tiếng mượt mà.`;
+
+        const messages = [
+            { role: 'system', content: systemPrompt },
+            ...history,
+            { role: 'user', content: userText }
+        ];
+
+        try {
+            const res = await fetch(GROQ_CHAT_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${cfg.key}`
+                },
+                body: JSON.stringify({
+                    model: cfg.model,
+                    messages,
+                    temperature: cfg.temp,
+                    max_tokens: 300
+                })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error?.message || `Lỗi HTTP ${res.status}`);
+            }
+
+            const answer = data.choices?.[0]?.message?.content?.trim() || 'Mình chưa nghe rõ, bạn nói lại nhé!';
+            addChatLog('assistant', answer);
+            setReply(escapeHtml(answer));
+            speakText(answer);
+        } catch (err) {
+            setMood('');
+            setReply(`Lỗi Groq: ${escapeHtml(err.message)}`, 'error');
+        }
+    }
+
+    function sendDirectText() {
+        const inp = document.getElementById('direct-input');
+        const text = inp.value.trim();
+        if (!text) return;
+        inp.value = '';
+        askGroq(text);
+    }
+
+    // --- 6. GIỌNG NÓI: WEBSPEECH HOẶC GROQ WHISPER + TTS ---
+    function speakText(text) {
+        if (!('speechSynthesis' in window)) {
+            setMood('');
+            return;
+        }
+        window.speechSynthesis.cancel();
+        const cleanText = text.replace(/[*#_`~]/g, '');
+        const utter = new SpeechSynthesisUtterance(cleanText);
+        utter.lang = 'vi-VN';
+        utter.rate = 1.05;
+
+        utter.onstart = () => setMood('speaking');
+        utter.onend = () => setMood('');
+        utter.onerror = () => setMood('');
+
+        window.speechSynthesis.speak(utter);
+    }
+
+    function handleFaceClick(e) {
+        if (e.target.closest('.reply-box')) return;
+        toggleVoiceInput();
+    }
+
+    function toggleVoiceInput() {
+        const cfg = getConfig();
+        if (cfg.sttMode === 'whisper') {
+            toggleWhisperRecording(cfg);
+        } else {
+            toggleWebSpeech();
+        }
+    }
+
+    function toggleWebSpeech() {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+            setReply('Trình duyệt không hỗ trợ WebSpeech. Bạn có thể chuyển sang <b>Groq Whisper</b> trong Cài đặt hoặc gõ chữ nhé.', 'error');
+            return;
+        }
+
+        if (isListening && recognition) {
+            recognition.stop();
+            return;
+        }
+
+        window.speechSynthesis.cancel();
+        recognition = new SpeechRecognition();
+        recognition.lang = 'vi-VN';
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        recognition.onstart = () => {
+            isListening = true;
+            setMood('listening');
+            setReply('🎤 Đang nghe bạn nói (WebSpeech)...');
+            document.getElementById('btn-mic').textContent = '⏹️ Dừng nghe';
+        };
+
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            setReply(`🗣️ Bạn: "${escapeHtml(transcript)}"`);
+            askGroq(transcript);
+        };
+
+        recognition.onerror = (event) => {
+            setMood('');
+            if (event.error !== 'aborted') {
+                setReply(`Lỗi micro (${escapeHtml(event.error)}). Hãy kiểm tra quyền Micro hoặc gõ phím nhé.`, 'error');
+            }
+        };
+
+        recognition.onend = () => {
+            isListening = false;
+            document.getElementById('btn-mic').textContent = '🎤 Nói chuyện';
+            if (faceArea.classList.contains('listening')) setMood('');
+        };
+
+        recognition.start();
+    }
+
+    async function toggleWhisperRecording(cfg) {
+        if (isListening && mediaRecorder && mediaRecorder.state !== 'inactive') {
+            mediaRecorder.stop();
+            return;
+        }
+
+        if (!cfg.key) {
+            setReply('Chưa có Groq API Key để dùng Whisper! Vào <b>[⚙️ Cài đặt API]</b> nhập Key nhé.', 'error');
+            return;
+        }
+
+        try {
+            window.speechSynthesis.cancel();
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            audioChunks = [];
+            mediaRecorder = new MediaRecorder(stream);
+
+            mediaRecorder.ondataavailable = (e) => {
+                if (e.data && e.data.size > 0) audioChunks.push(e.data);
+            };
+
+            mediaRecorder.onstart = () => {
+                isListening = true;
+                setMood('listening');
+                setReply('🎙️ Đang ghi âm gửi Groq Whisper... Bấm lần nữa để dừng.');
+                document.getElementById('btn-mic').textContent = '⏹️ Gửi âm thanh';
+            };
+
+            mediaRecorder.onstop = async () => {
+                isListening = false;
+                document.getElementById('btn-mic').textContent = '🎤 Nói chuyện';
+                stream.getTracks().forEach(t => t.stop());
+
+                const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+                if (blob.size < 500) {
+                    setMood('');
+                    setReply('⚠️ Đoạn ghi âm quá ngắn, thử nói lại nhé.', 'error');
+                    return;
+                }
+
+                setMood('thinking');
+                setReply('⏳ Đang chuyển giọng nói thành văn bản bằng Groq Whisper...');
+
+                try {
+                    const formData = new FormData();
+                    formData.append('file', blob, 'speech.webm');
+                    formData.append('model', cfg.whisperModel);
+                    formData.append('language', 'vi');
+
+                    const res = await fetch(GROQ_AUDIO_URL, {
+                        method: 'POST',
+                        headers: { 'Authorization': `Bearer ${cfg.key}` },
+                        body: formData
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        throw new Error(data.error?.message || `HTTP ${res.status}`);
+                    }
+                    const transcript = (data.text || '').trim();
+                    if (!transcript) {
+                        setMood('');
+                        setReply('Không nghe rõ lời nói, thử lại nhé.', 'error');
+                        return;
+                    }
+                    setReply(`🗣️ Bạn: "${escapeHtml(transcript)}"`);
+                    askGroq(transcript);
+                } catch (err) {
+                    setMood('');
+                    setReply(`Lỗi Whisper: ${escapeHtml(err.message)}`, 'error');
+                }
+            };
+
+            mediaRecorder.start();
+        } catch (err) {
+            isListening = false;
+            document.getElementById('btn-mic').textContent = '🎤 Nói chuyện';
+            setMood('');
+            setReply(`Không mở được Micro: ${escapeHtml(err.message)}`, 'error');
+        }
+    }
+
+    // Khởi tạo trạng thái ban đầu
+    updateStatusBar();
+    const initCfg = getConfig();
+    if (initCfg.key) {
+        setReply(`Chào anh Hoàng! Xiaozhi đã sẵn sàng với <b>${escapeHtml(initCfg.model)}</b>. Bấm vào mặt em hoặc gõ câu hỏi nhé.`);
+    }
+</script>
+</body>
+</html>
