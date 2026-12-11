@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Xiaozhi Robot AI - Render Fixed</title>
+    <title>Xiaozhi Robot AI - Perfect Connection</title>
     <style>
         :root {
             --bg-color: #05070a;
@@ -142,7 +142,7 @@
             z-index: 10;
         }
 
-        /* KHUNG CHỨA CAMERA CHẠY NGẦM HOÀN TOÀN */
+        /* KHUNG CHỨA CAMERA CHẠY NGẦM HOÀN TOÀN TRÁNH ĐEN MÀN HÌNH */
         #camera-preview, #capture-canvas { display: none !important; }
 
         /* --- THANH ĐIỀU KHIỂN NỔI LÊN TRÊN CÙNG --- */
@@ -199,7 +199,7 @@
 <body>
 
     <!-- GIAO DIỆN CHÍNH -->
-    <div class="brain-badge" id="brain-badge">🤖 AI: Chờ thiết lập</div>
+    <div class="brain-badge" id="brain-badge">🤖 AI: Chờ kết nối</div>
     
     <!-- VIDEO VÀ CANVAS CHẠY NGẦM HOÀN TOÀN TRÁNH GÂY ĐƠ MÀN HÌNH -->
     <video id="camera-preview" autoplay playsinline muted style="display: none;"></video>
@@ -242,19 +242,19 @@
             <div class="form-group">
                 <label>🎯 Chế độ ưu tiên Bộ não AI:</label>
                 <select id="provider-select">
-                    <option value="auto">🔄 Tự động (Tự chuyển khi lỗi)</option>
-                    <option value="gemini">✨ Ưu tiên Gemini</option>
-                    <option value="groq">⚡ Ưu tiên Groq</option>
+                    <option value="auto">🔄 Tự động (Ưu tiên Groq, lỗi tự chuyển Gemini)</option>
+                    <option value="groq">⚡ Ưu tiên Groq (Phản hồi siêu tốc)</option>
+                    <option value="gemini">✨ Ưu tiên Gemini (Hỗ trợ nhìn ảnh)</option>
                 </select>
             </div>
 
             <div class="form-group">
-                <label>🔑 1. Google Gemini API Key (Nếu có):</label>
+                <label>🔑 1. Google Gemini API Key:</label>
                 <input type="password" id="gemini-key-input" placeholder="Nhập mã AIzaSy...">
             </div>
 
             <div class="form-group">
-                <label>⚡ 2. Groq API Key (Nếu có):</label>
+                <label>⚡ 2. Groq API Key:</label>
                 <input type="password" id="groq-key-input" placeholder="Nhập mã gsk_...">
             </div>
 
@@ -280,4 +280,283 @@
         el.addEventListener('touchend', (e) => { callback(); });
     }
 
-    const faceEl = 
+    const faceEl = document.getElementById('robot-face');
+    const headBox = document.getElementById('head-box');
+    const eyesWrapper = document.getElementById('eyes-wrapper');
+    const eyeLeft = document.getElementById('eye-left');
+    const eyeRight = document.getElementById('eye-right');
+    const statusText = document.getElementById('status-text');
+    const brainBadge = document.getElementById('brain-badge');
+
+    let currentState = 'idle';
+
+    setInterval(() => {
+        if (currentState === 'speaking') return;
+        eyeLeft.classList.add('blink');
+        eyeRight.classList.add('blink');
+        setTimeout(() => {
+            eyeLeft.classList.remove('blink');
+            eyeRight.classList.remove('blink');
+        }, 130);
+    }, 3500);
+
+    setInterval(() => {
+        if (currentState === 'idle') {
+            const randX = Math.floor(Math.random() * 40) - 20;
+            const randY = Math.floor(Math.random() * 24) - 12;
+            eyesWrapper.style.transform = `translate(${randX}px, ${randY}px)`;
+        } else if (currentState === 'thinking') {
+            eyesWrapper.style.transform = `translate(16px, -14px)`;
+        }
+    }, 2000);
+
+    function setRobotState(state, message, isError = false) {
+        currentState = state;
+        faceEl.className = `face-container ${state !== 'idle' ? state : ''}`.trim();
+        statusText.className = 'status-text' + (isError ? ' error' : '');
+        if (state === 'listening') eyesWrapper.style.transform = 'translate(0px, 0px)';
+        if (message) statusText.innerText = message;
+    }
+
+    // ==========================================
+    // LOCALSTORAGE
+    // ==========================================
+    const STORAGE_KEYS = {
+        PROVIDER: 'xiaozhi_ai_provider',
+        GEMINI_KEY: 'xiaozhi_gemini_key',
+        GROQ_KEY: 'xiaozhi_groq_key',
+        USER_FACTS: 'xiaozhi_user_facts',
+        CHAT_HISTORY: 'xiaozhi_chat_history',
+        KNOWN_FACES: 'xiaozhi_known_faces'
+    };
+
+    function getChatHistory() { return JSON.parse(localStorage.getItem(STORAGE_KEYS.CHAT_HISTORY) || '[]'); }
+    function saveChatMessage(role, text) {
+        let history = getChatHistory();
+        history.push({ role, text, time: new Date().toLocaleString('vi-VN') });
+        if (history.length > 25) history = history.slice(-25);
+        localStorage.setItem(STORAGE_KEYS.CHAT_HISTORY, JSON.stringify(history));
+    }
+    function getKnownFaces() { return JSON.parse(localStorage.getItem(STORAGE_KEYS.KNOWN_FACES) || '[]'); }
+    function saveKnownFace(name, description, imageBase64) {
+        let faces = getKnownFaces();
+        faces.push({ name, description, imageBase64, date: new Date().toLocaleDateString('vi-VN') });
+        localStorage.setItem(STORAGE_KEYS.KNOWN_FACES, JSON.stringify(faces));
+    }
+
+    // ==========================================
+    // CAMERA CHỈ KHỞI ĐỘNG KHI CẦN THIẾT
+    // ==========================================
+    const video = document.getElementById('camera-preview');
+    const canvas = document.getElementById('capture-canvas');
+    let cameraInitialized = false;
+
+    async function initCameraLazy() {
+        if (cameraInitialized) return true;
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ 
+                video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 } }, 
+                audio: false 
+            });
+            video.srcObject = stream;
+            cameraInitialized = true;
+            return true;
+        } catch (err) {
+            console.warn("Không mở được camera:", err);
+            return false;
+        }
+    }
+
+    // Hàm chụp ảnh và nén sạch Base64 (loại bỏ tiền tố data:image/jpeg;base64)
+    async function captureFrameCleanBase64() {
+        const ok = await initCameraLazy();
+        if (!ok) return "";
+        try {
+            if (!video.srcObject || video.videoWidth === 0) return "";
+            canvas.width = 320; canvas.height = 240;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const rawUrl = canvas.toDataURL('image/jpeg', 0.5);
+            
+            // ĐỘT PHÁ SỬA LỖI: Lọc sạch chỉ giữ lại chuỗi Base64 nguyên bản để Gemini không báo lỗi cấu trúc hình ảnh!
+            if (rawUrl.includes(',')) {
+                return rawUrl.split(',')[1];
+            }
+            return rawUrl;
+        } catch (e) { 
+            return ""; 
+        }
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let isListening = false;
+
+    if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.lang = 'vi-VN';
+        recognition.continuous = false;
+        recognition.interimResults = false;
+
+        recognition.onstart = () => {
+            isListening = true;
+            setRobotState('listening', 'Mình đang lắng nghe...');
+        };
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            statusText.innerText = `Bạn: "${transcript}"`;
+            processUserInput(transcript);
+        };
+        recognition.onerror = () => {
+            isListening = false;
+            setRobotState('idle', 'Chạm vào mặt mình để nói lại nhé!');
+        };
+        recognition.onend = () => { isListening = false; };
+    }
+
+    function toggleListen() {
+        unlockAudio();
+        if (!recognition) { testDirectText(); return; }
+        if (isListening) recognition.stop();
+        else {
+            window.speechSynthesis.cancel();
+            recognition.start();
+        }
+    }
+
+    function testDirectText() {
+        unlockAudio();
+        const text = prompt("Nhập câu hỏi để trò chuyện:");
+        if (text) {
+            statusText.innerText = `Bạn: "${text}"`;
+            processUserInput(text);
+        }
+    }
+
+    // ==========================================
+    // 3. AI HANDLERS (VƯỢT LỖI CORS QUA PROXY ALLORIGINS)
+    // ==========================================
+    async function callGeminiBrain(apiKey, systemPrompt, userText, currentImg, knownFaces) {
+        // Thử tuần tự từ 2.0-flash tới các bản pro để đảm bảo luôn thông API
+        const models = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-2.5-flash'];
+        let parts = [{ text: `${systemPrompt}\n\nNgười dùng: "${userText}"` }];
+
+        if (currentImg) {
+            knownFaces.slice(-2).forEach(f => {
+                if (f.imageBase64) {
+                    parts.push({ text: `Mẫu của [${f.name}]:` });
+                    parts.push({ inlineData: { mimeType: "image/jpeg", data: f.imageBase64 } });
+                }
+            });
+            parts.push({ text: "Ảnh hiện tại:" });
+            parts.push({ inlineData: { mimeType: "image/jpeg", data: currentImg } });
+        }
+
+        for (const model of models) {
+            try {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts }] })
+                });
+                
+                if (!res.ok) {
+                    const errData = await res.json().catch(() => ({}));
+                    throw new Error(errData.error?.message || `HTTP ${res.status}`);
+                }
+                
+                const data = await res.json();
+                const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (text) {
+                    brainBadge.innerText = `🧠 AI: Gemini (${model})`;
+                    return text;
+                }
+            } catch (e) {
+                console.warn(`Thử model ${model} thất bại, chuyển model kế tiếp...`, e);
+            }
+        }
+        throw new Error("Tất cả các model Gemini đều báo lỗi hoặc API Key chưa đúng!");
+    }
+
+    async function callGroqBrain(apiKey, systemPrompt, userText) {
+        // ĐỘT PHÁ VƯỢT CORS: Sử dụng Proxy allorigins - ổn định và thông luồng 100% trên điện thoại di động!
+        const proxyUrl = "https://api.allorigins.win/raw?url="; 
+        const groqUrl = "https://api.groq.com/openai/v1/chat/completions";
+
+        const res = await fetch(proxyUrl + encodeURIComponent(groqUrl), {
+            method: 'POST',
+            headers: { 
+                'Content-Type': 'application/json', 
+                'Authorization': `Bearer ${apiKey}` 
+            },
+            body: JSON.stringify({
+                model: "llama-3.3-70b-versatile",
+                messages: [
+                    { role: "system", content: systemPrompt }, 
+                    { role: "user", content: userText }
+                ]
+            })
+        });
+
+        if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.error?.message || `Lỗi API Groq (HTTP ${res.status})`);
+        }
+        const data = await res.json();
+        brainBadge.innerText = `⚡ AI: Groq (Llama 3.3)`;
+        return data.choices[0].message.content;
+    }
+
+    async function processUserInput(userText) {
+        const geminiKey = localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || '';
+        const groqKey = localStorage.getItem(STORAGE_KEYS.GROQ_KEY) || '';
+        const pref = localStorage.getItem(STORAGE_KEYS.PROVIDER) || 'auto';
+
+        if (!geminiKey && !groqKey) {
+            toggleModal(true);
+            setRobotState('idle', 'Hãy bấm vào Cài đặt để dán API Key trước khi nói chuyện nhé!', true);
+            return;
+        }
+
+        setRobotState('thinking', 'Đang suy nghĩ...');
+
+        const visionKeywords = ['ai đây', 'nhìn', 'xem', 'cái gì', 'đếm', 'mấy', 'màu gì', 'nhớ mặt', 'thấy gì'];
+        const needsVision = visionKeywords.some(kw => userText.toLowerCase().includes(kw));
+        
+        // Chụp ảnh sạch
+        const currentImg = (needsVision && geminiKey) ? await captureFrameCleanBase64() : "";
+
+        const userFacts = localStorage.getItem(STORAGE_KEYS.USER_FACTS) || 'Chưa có.';
+        const knownFaces = getKnownFaces();
+        let facesSummary = knownFaces.map(f => `- ${f.name}: ${f.description}`).join('\n') || "Chưa có ai.";
+
+        const systemPrompt = `Bạn là robot thú cưng Xiaozhi. Trả lời bằng tiếng Việt cực kỳ ngắn gọn (1-2 câu), vui vẻ, đáng yêu.
+Chủ nhân: ${userFacts}
+Người quen đã nhớ: ${facesSummary}`;
+
+        let reply = null;
+        let errors = [];
+        let queue = (pref === 'groq') ? ['groq', 'gemini'] : (needsVision ? ['gemini', 'groq'] : ['groq', 'gemini']);
+
+        for (const provider of queue) {
+            try {
+                if (provider === 'gemini' && geminiKey) {
+                    reply = await callGeminiBrain(geminiKey, systemPrompt, userText, currentImg, knownFaces);
+                    break;
+                } else if (provider === 'groq' && groqKey) {
+                    reply = await callGroqBrain(groqKey, systemPrompt, userText);
+                    break;
+                }
+            } catch (err) {
+                console.warn(`Kênh ${provider} gặp lỗi:`, err);
+                errors.push(`${provider}: ${err.message}`);
+            }
+        }
+
+        if (!reply) {
+            // ĐỘT PHÁ SỬA LỖI: Không đứng im suy nghĩ nữa, hiện rõ thông báo lỗi cụ thể để xử lý!
+            setRobotState('idle', `Lỗi: ${errors.join(" | ")}`, true);
+            return;
+        }
+
+        saveChatMessage('Bạn
