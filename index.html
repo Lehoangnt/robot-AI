@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Xiaozhi AI Robot v6.5 - Groq + FPT Southern TTS</title>
+    <title>Xiaozhi AI Robot v6.6 - Groq + Cloudflare South TTS</title>
     <style>
         :root {
             --bg: #05070a;
@@ -27,7 +27,6 @@
             overflow: hidden;
         }
 
-        /* THANH TRẠNG THÁI TRÊN CÙNG */
         .top-bar {
             display: flex;
             justify-content: space-between;
@@ -49,7 +48,6 @@
         .badge.online { color: #3fb950; border-color: #238636; }
         .badge.err { color: #ff7b72; border-color: #da3633; }
 
-        /* KHU VỰC GƯƠNG MẶT ROBOT */
         .face-area {
             flex: 1;
             display: flex;
@@ -101,13 +99,11 @@
             pointer-events: none;
         }
 
-        /* Biểu cảm */
         .face-area.listening .eye { background: #00f5d4; box-shadow: 0 0 45px #00f5d4; transform: scale(1.08); }
         .face-area.thinking .eye { background: #ffbe0b; box-shadow: 0 0 35px #ffbe0b; height: 85px; }
         .face-area.speaking .eye { background: #ff3377; box-shadow: 0 0 40px #ff3377; height: 55px; border-radius: 70px 70px 15px 15px; }
         .face-area.speaking .mouth { width: 42px; height: 22px; background: #ff3377; border: none; border-radius: 8px 8px 25px 25px; }
 
-        /* HỘP HIỂN THỊ LỜI NÓI & BÁO LỖI */
         .reply-box {
             margin-top: 24px;
             background: rgba(18, 23, 33, 0.92);
@@ -129,7 +125,6 @@
         .reply-box.error { border-color: #ff6b6b; color: #ff8787; background: rgba(60, 15, 15, 0.85); }
         .reply-box.success { border-color: #3fb950; color: #7ee787; }
 
-        /* THANH NHẬP CHỮ TRỰC TIẾP TRÊN MÀN HÌNH */
         .chat-input-bar {
             display: flex;
             gap: 8px;
@@ -166,7 +161,6 @@
         .btn.blue { background: var(--blue); border-color: #388bfd; }
         .btn.red { background: var(--red); border-color: #f85149; }
 
-        /* THANH NÚT CHỨC NĂNG DƯỚI ĐÁY */
         .bottom-nav {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
@@ -177,7 +171,6 @@
             z-index: 100;
         }
 
-        /* BẢNG CÀI ĐẶT */
         .settings-panel {
             position: fixed;
             top: 0; left: 0; width: 100%; height: 100%;
@@ -228,17 +221,14 @@
 </head>
 <body>
 
-    <!-- THẺ CAMERA CHẠY NGẦM -->
     <video id="cam-video" autoplay playsinline muted style="display:none;"></video>
     <canvas id="cam-canvas" style="display:none;"></canvas>
 
-    <!-- THANH TRÊN CÙNG -->
     <div class="top-bar">
         <span class="badge" id="ai-badge">🤖 Groq: Chờ kết nối</span>
-        <span style="color:var(--muted);" id="stt-mode-label">STT: WebSpeech</span>
+        <span style="color:var(--muted);" id="status-sub-label">STT: WebSpeech · CF</span>
     </div>
 
-    <!-- KHU VỰC MẮT ROBOT -->
     <div class="face-area" id="face-area" onclick="handleFaceClick(event)">
         <div class="eyes-row" id="eyes-row">
             <div class="eye" id="eye-l"></div>
@@ -247,24 +237,21 @@
         <div class="mouth"></div>
 
         <div class="reply-box" id="reply-box" onclick="event.stopPropagation()">
-            Chào anh Hoàng! Bấm nút <b>[⚙️ Cài đặt API]</b> để dán Groq API Key và chọn giọng miền Nam nhé.
+            Chào anh Hoàng! Bấm <b>[⚙️ Cài đặt API]</b> để dán Groq Key và link Cloudflare Worker giọng miền Nam nhé.
         </div>
     </div>
 
-    <!-- THANH NHẬP CHỮ TRỰC TIẾP -->
     <div class="chat-input-bar">
         <input type="text" id="direct-input" placeholder="Gõ câu hỏi vào đây..." onkeypress="if(event.key==='Enter') sendDirectText()">
         <button type="button" class="btn blue" onclick="sendDirectText()">Gửi</button>
     </div>
 
-    <!-- CÁC NÚT ĐIỀU KHIỂN DƯỚI ĐÁY -->
     <div class="bottom-nav">
         <button type="button" class="btn green" id="btn-mic" onclick="toggleVoiceInput()">🎤 Nói chuyện</button>
         <button type="button" class="btn" onclick="openFaceEnroll()">📸 Nhớ mặt</button>
         <button type="button" class="btn blue" onclick="openSettingsPanel()">⚙️ Cài đặt API</button>
     </div>
 
-    <!-- MÀN HÌNH CÀI ĐẶT -->
     <div class="settings-panel" id="settings-panel">
         <div class="settings-box">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid #30363d; padding-bottom:10px;">
@@ -281,72 +268,53 @@
             </div>
 
             <div class="field">
-                <label>⚡ Model Chat (LLM) — Chọn từ danh sách hoặc nhập tay:</label>
+                <label>⚡ Model Chat (LLM):</label>
                 <input type="text" id="inp-model" list="groq-model-list" placeholder="Bấm 'Tải model' ở trên để lấy danh sách...">
                 <datalist id="groq-model-list"></datalist>
             </div>
 
+            <div class="field">
+                <label>☁️ Link Cloudflare Worker TTS (giọng miền Nam):</label>
+                <input type="text" id="inp-worker-url" placeholder="https://xiaozhi-south-tts.ten-ban.workers.dev">
+                <div class="hint">Mặc định gọi <code>vi-VN-HoaiMyNeural</code> qua Worker miễn phí của bạn; nếu lỗi sẽ tự fallback về giọng máy.</div>
+            </div>
+
             <div class="row-2">
                 <div class="field">
-                    <label>🎙️ Bộ nhận diện giọng nói (STT):</label>
-                    <select id="inp-stt-mode">
-                        <option value="webspeech">Trình duyệt (WebSpeech)</option>
-                        <option value="whisper">Groq Whisper (Audio API)</option>
+                    <label>💬 Kiểu trả lời:</label>
+                    <select id="inp-output-mode">
+                        <option value="voice_only">Chỉ nói (ẩn câu trả lời chữ)</option>
+                        <option value="both">Vừa ghi chữ vừa nói</option>
                     </select>
                 </div>
 
                 <div class="field">
-                    <label>🌡️ Độ sáng tạo (Temperature):</label>
+                    <label>🎙️ Bộ nhận diện (STT):</label>
+                    <select id="inp-stt-mode">
+                        <option value="webspeech">Trình duyệt (WebSpeech)</option>
+                        <option value="whisper">Groq Whisper</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="row-2">
+                <div class="field">
+                    <label>🎧 Model Whisper STT:</label>
+                    <input type="text" id="inp-whisper-model" list="groq-whisper-list" value="whisper-large-v3-turbo">
+                    <datalist id="groq-whisper-list">
+                        <option value="whisper-large-v3-turbo"></option>
+                        <option value="whisper-large-v3"></option>
+                    </datalist>
+                </div>
+
+                <div class="field">
+                    <label>🌡️ Độ sáng tạo:</label>
                     <select id="inp-temp">
                         <option value="0.3">0.3 (Chính xác, gọn)</option>
                         <option value="0.7">0.7 (Tự nhiên, thân thiện)</option>
                         <option value="1.0">1.0 (Hóm hỉnh, đa dạng)</option>
                     </select>
                 </div>
-            </div>
-
-            <div class="field">
-                <label>🎧 Model Whisper STT (tự cập nhật khi tải model):</label>
-                <input type="text" id="inp-whisper-model" list="groq-whisper-list" value="whisper-large-v3-turbo">
-                <datalist id="groq-whisper-list">
-                    <option value="whisper-large-v3-turbo"></option>
-                    <option value="whisper-large-v3"></option>
-                </datalist>
-            </div>
-
-            <div class="field">
-                <label>🗣️ Chế độ giọng đọc (TTS):</label>
-                <select id="inp-tts-mode" onchange="toggleTtsFields()">
-                    <option value="browser">Giọng máy trình duyệt (SpeechSynthesis)</option>
-                    <option value="fpt">FPT.AI TTS (Giọng miền Nam tự nhiên)</option>
-                </select>
-            </div>
-
-            <div id="fpt-tts-box" style="display:none;">
-                <div class="field">
-                    <label>🔑 FPT.AI TTS API Key:</label>
-                    <input type="password" id="inp-fpt-key" placeholder="Dán FPT.AI API Key vào đây">
-                </div>
-                <div class="row-2">
-                    <div class="field">
-                        <label>🎙️ Giọng đọc FPT.AI:</label>
-                        <select id="inp-fpt-voice">
-                            <option value="lannhi">Lan Nhi (Nữ miền Nam)</option>
-                            <option value="myan">Mỹ An (Nữ miền Nam)</option>
-                            <option value="giahuynh">Gia Huynh (Nam miền Nam)</option>
-                            <option value="banmai">Ban Mai (Nữ miền Bắc)</option>
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label>⏩ Tốc độ đọc:</label>
-                        <select id="inp-fpt-speed">
-                            <option value="-1">Chậm vừa (-1)</option>
-                            <option value="0" selected>Bình thường (0)</option>
-                            <option value="1">Nhanh hơn (1)</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="hint">Nếu chưa có key hoặc đường truyền FPT gặp lỗi, hệ thống tự chuyển về giọng máy để không bị im lặng.</div>
             </div>
 
             <div class="field">
@@ -364,7 +332,7 @@
             </div>
 
             <div class="diag-box" id="diag-box">
-                📌 Dán mã Key vào ô trên → Bấm <b>"🔄 Tải model"</b> để lấy đúng các model đang mở cho Key của bạn.
+                📌 Dán Groq Key → Bấm <b>"🔄 Tải model"</b> → Dán link Cloudflare Worker → Bấm <b>"💾 Lưu & Đóng"</b>.
             </div>
 
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -377,17 +345,18 @@
     </div>
 
 <script>
+    // Có thể dán sẵn link Cloudflare Worker của bạn vào đây để khỏi gõ lại mỗi lần xóa localStorage
+    const DEFAULT_WORKER_URL = '';
+
     const STORE = {
         GROQ: 'v6_groq_key',
         MODEL: 'v6_groq_model',
         MODELS_CACHE: 'v6_groq_models_cache',
+        WORKER_URL: 'v6_cf_worker_url',
+        OUTPUT_MODE: 'v6_output_mode',
         STT_MODE: 'v6_groq_stt_mode',
         WHISPER_MODEL: 'v6_groq_whisper_model',
         TEMP: 'v6_groq_temp',
-        TTS_MODE: 'v6_tts_mode',
-        FPT_KEY: 'v6_fpt_key',
-        FPT_VOICE: 'v6_fpt_voice',
-        FPT_SPEED: 'v6_fpt_speed',
         FACTS: 'v6_facts',
         CHATS: 'v6_chats',
         FACES: 'v6_faces'
@@ -396,16 +365,13 @@
     const GROQ_MODELS_URL = 'https://api.groq.com/openai/v1/models';
     const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
     const GROQ_AUDIO_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
-    const FPT_TTS_URL = 'https://api.fpt.ai/hmi/tts/v5';
 
     const DEFAULTS = {
         MODEL: '',
+        OUTPUT_MODE: 'voice_only',
         STT_MODE: 'webspeech',
         WHISPER_MODEL: 'whisper-large-v3-turbo',
-        TEMP: '0.7',
-        TTS_MODE: 'browser',
-        FPT_VOICE: 'lannhi',
-        FPT_SPEED: '0'
+        TEMP: '0.7'
     };
 
     const faceArea = document.getElementById('face-area');
@@ -413,7 +379,7 @@
     const eyeR = document.getElementById('eye-r');
     const replyBox = document.getElementById('reply-box');
     const aiBadge = document.getElementById('ai-badge');
-    const sttModeLabel = document.getElementById('stt-mode-label');
+    const statusSubLabel = document.getElementById('status-sub-label');
     const settingsPanel = document.getElementById('settings-panel');
     const diagBox = document.getElementById('diag-box');
     const faceChipList = document.getElementById('face-chip-list');
@@ -427,13 +393,10 @@
     let audioChunks = [];
     let availableVoices = [];
     let currentAudio = null;
-    let ttsPollTimer = null;
 
     function unlockAudio() {
         if ('speechSynthesis' in window) {
-            try {
-                window.speechSynthesis.resume();
-            } catch (e) {}
+            try { window.speechSynthesis.resume(); } catch (e) {}
         }
     }
 
@@ -447,7 +410,6 @@
         window.speechSynthesis.onvoiceschanged = loadVoices;
     }
 
-    // --- 1. TIỆN ÍCH LƯU TRỮ ---
     function getList(key) {
         try {
             const raw = localStorage.getItem(key);
@@ -476,21 +438,19 @@
     }
 
     function getConfig() {
+        const storedWorker = (localStorage.getItem(STORE.WORKER_URL) || '').trim();
         return {
             key: (localStorage.getItem(STORE.GROQ) || '').trim(),
             model: (localStorage.getItem(STORE.MODEL) || DEFAULTS.MODEL).trim(),
+            workerUrl: (storedWorker || DEFAULT_WORKER_URL).trim().replace(/\/+$/, ''),
+            outputMode: localStorage.getItem(STORE.OUTPUT_MODE) || DEFAULTS.OUTPUT_MODE,
             sttMode: localStorage.getItem(STORE.STT_MODE) || DEFAULTS.STT_MODE,
             whisperModel: (localStorage.getItem(STORE.WHISPER_MODEL) || DEFAULTS.WHISPER_MODEL).trim(),
             temp: parseFloat(localStorage.getItem(STORE.TEMP) || DEFAULTS.TEMP),
-            ttsMode: localStorage.getItem(STORE.TTS_MODE) || DEFAULTS.TTS_MODE,
-            fptKey: (localStorage.getItem(STORE.FPT_KEY) || '').trim(),
-            fptVoice: localStorage.getItem(STORE.FPT_VOICE) || DEFAULTS.FPT_VOICE,
-            fptSpeed: localStorage.getItem(STORE.FPT_SPEED) || DEFAULTS.FPT_SPEED,
             facts: (localStorage.getItem(STORE.FACTS) || '').trim()
         };
     }
 
-    // --- 2. HIỆU ỨNG MẮT & TRẠNG THÁI ---
     setInterval(() => {
         if (faceArea.classList.contains('speaking')) return;
         eyeL.classList.add('blink');
@@ -532,18 +492,10 @@
             aiBadge.className = 'badge err';
         }
         const sttText = cfg.sttMode === 'whisper' ? 'Whisper' : 'WebSpeech';
-        const ttsText = cfg.ttsMode === 'fpt' ? `FPT:${cfg.fptVoice}` : 'Máy';
-        sttModeLabel.textContent = `${sttText} · ${ttsText}`;
+        const ttsText = cfg.workerUrl ? 'CF Nam' : 'Máy';
+        statusSubLabel.textContent = `${sttText} · ${ttsText}`;
     }
 
-    function toggleTtsFields() {
-        const modeEl = document.getElementById('inp-tts-mode');
-        const boxEl = document.getElementById('fpt-tts-box');
-        if (!modeEl || !boxEl) return;
-        boxEl.style.display = modeEl.value === 'fpt' ? 'block' : 'none';
-    }
-
-    // --- 3. TẢI DANH SÁCH MODEL TỰ ĐỘNG TỪ GROQ ---
     function populateModelDatalists(models) {
         const chatList = document.getElementById('groq-model-list');
         const whisperList = document.getElementById('groq-whisper-list');
@@ -572,9 +524,8 @@
                 headers: { 'Authorization': `Bearer ${key}` }
             });
             const data = await res.json();
-            if (!res.ok) {
-                throw new Error(data.error?.message || `HTTP ${res.status}`);
-            }
+            if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+
             const allIds = (data.data || [])
                 .filter(m => m.active !== false)
                 .map(m => m.id)
@@ -604,7 +555,6 @@
         }
     }
 
-    // --- 4. CÀI ĐẶT & KIỂM TRA API ---
     function renderFaceChips() {
         const faces = getList(STORE.FACES);
         if (!faces.length) {
@@ -627,15 +577,12 @@
         const cfg = getConfig();
         document.getElementById('inp-groq').value = cfg.key;
         document.getElementById('inp-model').value = cfg.model;
+        document.getElementById('inp-worker-url').value = cfg.workerUrl;
+        document.getElementById('inp-output-mode').value = cfg.outputMode;
         document.getElementById('inp-stt-mode').value = cfg.sttMode;
         document.getElementById('inp-whisper-model').value = cfg.whisperModel;
         document.getElementById('inp-temp').value = String(cfg.temp);
-        document.getElementById('inp-tts-mode').value = cfg.ttsMode;
-        document.getElementById('inp-fpt-key').value = cfg.fptKey;
-        document.getElementById('inp-fpt-voice').value = cfg.fptVoice;
-        document.getElementById('inp-fpt-speed').value = cfg.fptSpeed;
         document.getElementById('inp-facts').value = cfg.facts;
-        toggleTtsFields();
 
         const cachedModels = getList(STORE.MODELS_CACHE);
         if (cachedModels.length) {
@@ -655,13 +602,11 @@
     function saveAllSettings() {
         const key = document.getElementById('inp-groq').value.trim();
         const model = document.getElementById('inp-model').value.trim();
+        const workerUrl = document.getElementById('inp-worker-url').value.trim().replace(/\/+$/, '');
+        const outputMode = document.getElementById('inp-output-mode').value;
         const sttMode = document.getElementById('inp-stt-mode').value;
         const whisperModel = document.getElementById('inp-whisper-model').value.trim() || DEFAULTS.WHISPER_MODEL;
         const temp = document.getElementById('inp-temp').value;
-        const ttsMode = document.getElementById('inp-tts-mode').value;
-        const fptKey = document.getElementById('inp-fpt-key').value.trim();
-        const fptVoice = document.getElementById('inp-fpt-voice').value;
-        const fptSpeed = document.getElementById('inp-fpt-speed').value;
         const facts = document.getElementById('inp-facts').value.trim();
 
         if (key) localStorage.setItem(STORE.GROQ, key);
@@ -670,39 +615,33 @@
         if (model) localStorage.setItem(STORE.MODEL, model);
         else localStorage.removeItem(STORE.MODEL);
 
+        if (workerUrl) localStorage.setItem(STORE.WORKER_URL, workerUrl);
+        else localStorage.removeItem(STORE.WORKER_URL);
+
+        localStorage.setItem(STORE.OUTPUT_MODE, outputMode);
         localStorage.setItem(STORE.STT_MODE, sttMode);
         localStorage.setItem(STORE.WHISPER_MODEL, whisperModel);
         localStorage.setItem(STORE.TEMP, temp);
-        localStorage.setItem(STORE.TTS_MODE, ttsMode);
-
-        if (fptKey) localStorage.setItem(STORE.FPT_KEY, fptKey);
-        else localStorage.removeItem(STORE.FPT_KEY);
-
-        localStorage.setItem(STORE.FPT_VOICE, fptVoice);
-        localStorage.setItem(STORE.FPT_SPEED, fptSpeed);
 
         if (facts) localStorage.setItem(STORE.FACTS, facts);
         else localStorage.removeItem(STORE.FACTS);
 
         updateStatusBar();
         closeSettingsPanel();
-        setReply(`Đã lưu cấu hình! Model: <b>${escapeHtml(model || 'chưa chọn')}</b> · Giọng: <b>${ttsMode === 'fpt' ? 'FPT ' + escapeHtml(fptVoice) : 'Giọng máy'}</b>`, 'success');
+        setReply(`Đã lưu cấu hình! Giọng: <b>${workerUrl ? 'Cloudflare Miền Nam' : 'Giọng máy'}</b> · Chế độ: <b>${outputMode === 'voice_only' ? 'Chỉ nói' : 'Chữ + Nói'}</b>`, 'success');
     }
 
     function resetStorage() {
         Object.values(STORE).forEach(k => localStorage.removeItem(k));
         document.getElementById('inp-groq').value = '';
         document.getElementById('inp-model').value = '';
+        document.getElementById('inp-worker-url').value = DEFAULT_WORKER_URL;
+        document.getElementById('inp-output-mode').value = DEFAULTS.OUTPUT_MODE;
         document.getElementById('inp-stt-mode').value = DEFAULTS.STT_MODE;
         document.getElementById('inp-whisper-model').value = DEFAULTS.WHISPER_MODEL;
         document.getElementById('inp-temp').value = DEFAULTS.TEMP;
-        document.getElementById('inp-tts-mode').value = DEFAULTS.TTS_MODE;
-        document.getElementById('inp-fpt-key').value = '';
-        document.getElementById('inp-fpt-voice').value = DEFAULTS.FPT_VOICE;
-        document.getElementById('inp-fpt-speed').value = DEFAULTS.FPT_SPEED;
         document.getElementById('inp-facts').value = '';
         document.getElementById('inp-person-name').value = '';
-        toggleTtsFields();
         renderFaceChips();
         updateStatusBar();
         diagBox.innerHTML = '🗑️ Đã xóa toàn bộ cài đặt, lịch sử và dữ liệu lưu trữ.';
@@ -743,20 +682,18 @@
                 })
             });
             const data = await res.json();
-            if (!res.ok) {
-                throw new Error(data.error?.message || `HTTP ${res.status}`);
-            }
+            if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+
             const reply = data.choices?.[0]?.message?.content?.trim() || 'OK';
             localStorage.setItem(STORE.GROQ, key);
             localStorage.setItem(STORE.MODEL, model);
             updateStatusBar();
             diagBox.innerHTML = `✅ <b>Kết nối thành công với ${escapeHtml(model)}!</b><br>Phản hồi: <i>"${escapeHtml(reply)}"</i>`;
         } catch (err) {
-            diagBox.innerHTML = `❌ <b>Lỗi (${escapeHtml(model)}):</b> ${escapeHtml(err.message)}<br>👉 Bấm <b>"🔄 Tải model"</b> ở trên để chọn model khác trong danh sách.`;
+            diagBox.innerHTML = `❌ <b>Lỗi (${escapeHtml(model)}):</b> ${escapeHtml(err.message)}<br>👉 Bấm <b>"🔄 Tải model"</b> ở trên để chọn model khác.`;
         }
     }
 
-    // --- 5. CAMERA & LƯU KHUÔN MẶT CỤC BỘ ---
     async function ensureCamera() {
         if (camStream) return true;
         try {
@@ -816,7 +753,6 @@
         }, 400);
     }
 
-    // --- 6. GIAO TIẾP GROQ CHAT ---
     async function askGroq(userText) {
         unlockAudio();
         const cfg = getConfig();
@@ -826,7 +762,7 @@
         }
 
         setMood('thinking');
-        setReply('🤔 Đang suy nghĩ...');
+        setReply(cfg.outputMode === 'voice_only' ? '🤔 Đang nghe & suy nghĩ...' : '🤔 Đang suy nghĩ...');
         addChatLog('user', userText);
 
         const factsText = cfg.facts || 'Chủ nhân tên Hoàng.';
@@ -837,7 +773,7 @@
 
         const systemPrompt = `Bạn là Xiaozhi, trợ lý robot thông minh để bàn.
 Thông tin chủ nhân & bối cảnh: ${factsText}
-Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (thường 1-3 câu), hạn chế ký tự markdown đặc biệt để đọc thành tiếng mượt mà.`;
+Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (thường 1-2 câu), hạn chế ký tự markdown đặc biệt để đọc thành tiếng mượt mà.`;
 
         const messages = [
             { role: 'system', content: systemPrompt },
@@ -856,17 +792,21 @@ Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (
                     model: cfg.model,
                     messages,
                     temperature: cfg.temp,
-                    max_tokens: 300
+                    max_tokens: 220
                 })
             });
             const data = await res.json();
-            if (!res.ok) {
-                throw new Error(data.error?.message || `HTTP ${res.status}`);
-            }
+            if (!res.ok) throw new Error(data.error?.message || `Lỗi HTTP ${res.status}`);
 
             const answer = data.choices?.[0]?.message?.content?.trim() || 'Mình chưa nghe rõ, bạn nói lại nhé!';
             addChatLog('assistant', answer);
-            setReply(escapeHtml(answer));
+
+            if (cfg.outputMode === 'voice_only') {
+                setReply('🔊 Đang trả lời bằng giọng nói...');
+            } else {
+                setReply(escapeHtml(answer));
+            }
+
             speakText(answer);
         } catch (err) {
             setMood('');
@@ -883,16 +823,7 @@ Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (
         askGroq(text);
     }
 
-    // --- 7. GIỌNG NÓI: FPT.AI TTS MIỀN NAM + FALLBACK GIỌNG MÁY ---
-    function clearTtsPoll() {
-        if (ttsPollTimer) {
-            clearTimeout(ttsPollTimer);
-            ttsPollTimer = null;
-        }
-    }
-
     function stopSpeaking() {
-        clearTtsPoll();
         if (currentAudio) {
             try {
                 currentAudio.pause();
@@ -901,48 +832,9 @@ Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (
             currentAudio = null;
         }
         if ('speechSynthesis' in window) {
-            try {
-                window.speechSynthesis.cancel();
-            } catch (e) {}
+            try { window.speechSynthesis.cancel(); } catch (e) {}
         }
         setMood('');
-    }
-
-    function playAudioUrl(url, fallbackText) {
-        stopSpeaking();
-        currentAudio = new Audio(url);
-        currentAudio.onplay = () => setMood('speaking');
-        currentAudio.onended = () => {
-            currentAudio = null;
-            setMood('');
-        };
-        currentAudio.onerror = () => {
-            currentAudio = null;
-            speakWithBrowser(fallbackText);
-        };
-        currentAudio.play().catch(() => {
-            currentAudio = null;
-            speakWithBrowser(fallbackText);
-        });
-    }
-
-    function pollAndPlayFptAudio(asyncUrl, fallbackText, attempt = 0) {
-        if (attempt >= 8) {
-            speakWithBrowser(fallbackText);
-            return;
-        }
-        ttsPollTimer = setTimeout(async () => {
-            try {
-                const headRes = await fetch(asyncUrl, { method: 'GET' });
-                if (headRes.ok) {
-                    playAudioUrl(asyncUrl, fallbackText);
-                } else {
-                    pollAndPlayFptAudio(asyncUrl, fallbackText, attempt + 1);
-                }
-            } catch (e) {
-                pollAndPlayFptAudio(asyncUrl, fallbackText, attempt + 1);
-            }
-        }, 450);
     }
 
     function speakWithBrowser(cleanText) {
@@ -975,20 +867,15 @@ Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (
 
                 if (idx === 0) utter.onstart = () => setMood('speaking');
                 if (idx === chunks.length - 1) {
-                    utter.onend = () => setMood('');
+                    utter.onend = () => {
+                        if (getConfig().outputMode === 'voice_only') setReply('🎤 Sẵn sàng nghe bạn nói.');
+                        setMood('');
+                    };
                     utter.onerror = () => setMood('');
                 }
-
-                setTimeout(() => {
-                    if ('speechSynthesis' in window) {
-                        window.speechSynthesis.resume();
-                    }
-                }, 100);
-
                 window.speechSynthesis.speak(utter);
             });
         } catch (err) {
-            console.warn('Speak failed:', err);
             setMood('');
         }
     }
@@ -1007,25 +894,43 @@ Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (
         }
 
         const cfg = getConfig();
-        if (cfg.ttsMode === 'fpt' && cfg.fptKey) {
+        if (cfg.workerUrl) {
             try {
                 setMood('thinking');
-                const res = await fetch(FPT_TTS_URL, {
+                const res = await fetch(cfg.workerUrl, {
                     method: 'POST',
-                    headers: {
-                        'api-key': cfg.fptKey,
-                        'speed': cfg.fptSpeed,
-                        'voice': cfg.fptVoice
-                    },
-                    body: cleanText
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        text: cleanText,
+                        voice: 'vi-VN-HoaiMyNeural',
+                        rate: '+0%',
+                        pitch: '+0Hz'
+                    })
                 });
-                const data = await res.json();
-                if (res.ok && data && data.async) {
-                    pollAndPlayFptAudio(data.async, cleanText, 0);
+
+                if (res.ok) {
+                    const blob = await res.blob();
+                    const url = URL.createObjectURL(blob);
+                    currentAudio = new Audio(url);
+                    currentAudio.onplay = () => setMood('speaking');
+                    currentAudio.onended = () => {
+                        URL.revokeObjectURL(url);
+                        currentAudio = null;
+                        if (getConfig().outputMode === 'voice_only') {
+                            setReply('🎤 Sẵn sàng nghe bạn nói.');
+                        }
+                        setMood('');
+                    };
+                    currentAudio.onerror = () => {
+                        URL.revokeObjectURL(url);
+                        currentAudio = null;
+                        speakWithBrowser(cleanText);
+                    };
+                    await currentAudio.play();
                     return;
                 }
             } catch (err) {
-                console.warn('FPT TTS fallback:', err);
+                console.warn('Worker TTS fallback:', err);
             }
         }
 
@@ -1052,7 +957,7 @@ Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (
     function toggleWebSpeech() {
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRecognition) {
-            setReply('Trình duyệt không hỗ trợ WebSpeech. Bạn có thể chuyển sang <b>Groq Whisper</b> trong Cài đặt hoặc gõ chữ nhé.', 'error');
+            setReply('Trình duyệt không hỗ trợ WebSpeech. Hãy chuyển sang <b>Groq Whisper</b> trong Cài đặt hoặc gõ chữ nhé.', 'error');
             return;
         }
 
@@ -1069,13 +974,13 @@ Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (
         recognition.onstart = () => {
             isListening = true;
             setMood('listening');
-            setReply('🎤 Đang nghe bạn nói (WebSpeech)...');
+            setReply('🎤 Đang nghe bạn nói...');
             document.getElementById('btn-mic').textContent = '⏹️ Dừng nghe';
         };
 
         recognition.onresult = (event) => {
             const transcript = event.results[0][0].transcript;
-            setReply(`🗣️ Bạn: "${escapeHtml(transcript)}"`);
+            setReply(getConfig().outputMode === 'voice_only' ? '🤔 Đang suy nghĩ...' : `🗣️ Bạn: "${escapeHtml(transcript)}"`);
             askGroq(transcript);
         };
 
@@ -1135,7 +1040,7 @@ Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (
                 }
 
                 setMood('thinking');
-                setReply('⏳ Đang chuyển giọng nói thành văn bản bằng Groq Whisper...');
+                setReply('⏳ Đang nhận diện giọng nói...');
 
                 try {
                     const formData = new FormData();
@@ -1149,16 +1054,15 @@ Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (
                         body: formData
                     });
                     const data = await res.json();
-                    if (!res.ok) {
-                        throw new Error(data.error?.message || `HTTP ${res.status}`);
-                    }
+                    if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+
                     const transcript = (data.text || '').trim();
                     if (!transcript) {
                         setMood('');
                         setReply('Không nghe rõ lời nói, thử lại nhé.', 'error');
                         return;
                     }
-                    setReply(`🗣️ Bạn: "${escapeHtml(transcript)}"`);
+                    setReply(getConfig().outputMode === 'voice_only' ? '🤔 Đang suy nghĩ...' : `🗣️ Bạn: "${escapeHtml(transcript)}"`);
                     askGroq(transcript);
                 } catch (err) {
                     setMood('');
@@ -1175,7 +1079,6 @@ Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (
         }
     }
 
-    // Khởi tạo trạng thái ban đầu
     updateStatusBar();
     const initCfg = getConfig();
     if (initCfg.key && initCfg.model) {
