@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Xiaozhi Web Robot AI - Touch Unlocked</title>
+    <title>Xiaozhi Web Robot AI - Secured</title>
     <style>
         :root {
             --bg-color: #05070a;
@@ -25,12 +25,10 @@
             display: flex;
             flex-direction: column;
             height: 100vh;
-            height: 100dvh; /* Tương thích chiều cao màn hình di động */
+            height: 100dvh;
             overflow: hidden;
             position: relative;
         }
-
-        /* --- KHU VỰC GƯƠNG MẶT ROBOT --- */
         .face-container {
             flex: 1;
             display: flex;
@@ -42,18 +40,15 @@
             cursor: pointer;
             z-index: 1;
         }
-
         .head-box, .eyes-wrapper, .eye, .mouth, .status-text, .brain-badge {
-            pointer-events: none; /* KHÔNG CHO CÁC PHẦN TỬ NÀY CHẶN CẢM ỨNG CỦA MÀN HÌNH */
+            pointer-events: none;
         }
-
         .head-box {
             display: flex;
             flex-direction: column;
             align-items: center;
             transition: transform 0.25s ease;
         }
-
         .eyes-wrapper {
             display: flex;
             gap: 50px;
@@ -61,7 +56,6 @@
             justify-content: center;
             transition: transform 0.3s ease;
         }
-
         .eye {
             width: 105px;
             height: 135px;
@@ -72,7 +66,6 @@
             overflow: hidden;
             transition: all 0.2s ease;
         }
-
         .eye::before {
             content: '';
             position: absolute;
@@ -82,7 +75,6 @@
             border-radius: 50%;
             box-shadow: 38px 48px 0 -8px rgba(255, 255, 255, 0.75);
         }
-
         .eyelid-top, .eyelid-bottom {
             position: absolute;
             left: -15%; width: 130%; height: 100%;
@@ -94,34 +86,41 @@
         .eyelid-bottom { bottom: -105%; border-radius: 50% 50% 0 0; }
 
         .mouth {
-            width: 36px; height: 14px;
+            width: 38px;
+            height: 15px;
             border-bottom: 5px solid var(--eye-color);
             border-radius: 0 0 30px 30px;
-            margin-top: 26px;
+            margin-top: 28px;
             filter: drop-shadow(0 0 10px var(--eye-glow));
             transition: all 0.15s ease;
         }
-
         .eye.blink { transform: scaleY(0.05) !important; }
 
-        /* BIỂU CẢM */
+        .face-container.listening .head-box { transform: rotate(-5deg) scale(1.04); }
         .face-container.listening .eye {
             background: linear-gradient(180deg, #80ffdb 0%, #00f5d4 100%);
-            box-shadow: 0 0 45px rgba(0, 245, 212, 0.75);
+            box-shadow: 0 0 50px rgba(0, 245, 212, 0.75);
             height: 145px; width: 115px;
         }
         .face-container.listening .mouth {
-            width: 22px; height: 22px; border: 4px solid #00f5d4;
+            width: 24px; height: 24px; border: 4px solid #00f5d4;
             border-radius: 50%; background: rgba(0, 245, 212, 0.15);
         }
         .face-container.thinking .eye {
             background: linear-gradient(180deg, #ffe066 0%, #ffaa00 100%);
             box-shadow: 0 0 35px rgba(255, 170, 0, 0.6);
         }
+        .face-container.thinking .eye.left .eyelid-top { top: -55%; transform: rotate(10deg); }
+        .face-container.thinking .eye.right .eyelid-top { top: -75%; transform: rotate(-10deg); }
+        .face-container.thinking .mouth {
+            width: 28px; height: 6px; border-radius: 4px; border-bottom: 5px solid #ffaa00;
+            transform: translateX(12px) rotate(-10deg);
+        }
         .face-container.speaking .eye {
             background: linear-gradient(180deg, #ff9ebb 0%, #ff3377 100%);
             box-shadow: 0 0 40px rgba(255, 51, 119, 0.7);
         }
+        .face-container.speaking .eyelid-bottom { bottom: -35%; }
         .face-container.speaking .mouth {
             width: 46px; height: 22px; background: #ff3377; border: none;
             border-radius: 8px 8px 30px 30px; animation: talkMouth 0.2s infinite alternate;
@@ -137,54 +136,41 @@
         .brain-badge {
             position: absolute; top: 12px; left: 12px;
             background: rgba(17, 21, 28, 0.85); border: 1px solid #30363d;
-            padding: 5px 10px; border-radius: 20px; font-size: 0.75rem; color: #58a6ff;
+            padding: 5px 12px; border-radius: 20px; font-size: 0.8rem; color: #58a6ff;
             z-index: 5;
         }
-
         #camera-preview {
             position: absolute; top: 12px; right: 12px;
             width: 75px; height: 55px; border-radius: 8px;
             border: 1.5px solid rgba(0, 229, 255, 0.4);
-            object-fit: cover; opacity: 0.55;
-            z-index: 5;
-            pointer-events: none; /* KHÔNG CHO CAMERA CHE MẤT CẢM ỨNG */
+            object-fit: cover; opacity: 0.55; z-index: 5;
+            pointer-events: none;
         }
         #capture-canvas { display: none; }
 
-        /* --- THANH ĐIỀU KHIỂN NỔI BẬT LỚP TRÊN CÙNG --- */
         .control-bar {
-            background: var(--panel-bg); 
-            padding: 12px 10px; 
-            display: flex;
-            justify-content: space-around; 
-            align-items: center; 
-            border-top: 1px solid #21262d;
-            position: relative;
-            z-index: 9999; /* ƯU TIÊN CAO NHẤT ĐỂ LUÔN BẤM ĐƯỢC */
+            background: var(--panel-bg); padding: 12px 15px; display: flex;
+            justify-content: space-around; align-items: center; border-top: 1px solid #21262d;
+            position: relative; z-index: 9999;
         }
         .btn {
             background: #1c2128; color: var(--text-color); border: 1px solid #30363d;
             padding: 12px 14px; border-radius: 10px; font-size: 0.9rem; cursor: pointer;
-            touch-action: manipulation;
-            font-weight: 500;
+            touch-action: manipulation; font-weight: 500;
         }
         .btn:active { background: #30363d; transform: scale(0.96); }
         .btn.primary { background: var(--accent); border-color: #2ea043; font-weight: bold; color: #fff; }
 
-        /* --- MODAL CÀI ĐẶT --- */
         .modal {
             position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.85); 
-            display: none; /* MẶC ĐỊNH ẨN HOÀN TOÀN TRÁNH BỊ KẸT MÀNG KÍNH */
-            justify-content: center; align-items: center; 
-            z-index: 10000; padding: 15px;
+            background: rgba(0,0,0,0.85); display: none;
+            justify-content: center; align-items: center; z-index: 10000; padding: 15px;
         }
         .modal.active { display: flex !important; }
         .modal-content {
             background: var(--panel-bg); width: 100%; max-width: 500px;
             max-height: 85vh; border-radius: 14px; padding: 20px;
-            overflow-y: auto; border: 1px solid #30363d;
-            -webkit-overflow-scrolling: touch;
+            overflow-y: auto; border: 1px solid #30363d; -webkit-overflow-scrolling: touch;
         }
         .modal-header {
             display: flex; justify-content: space-between; align-items: center;
@@ -204,11 +190,10 @@
 </head>
 <body>
 
-    <div class="brain-badge" id="brain-badge">🧠 AI: Tự động</div>
+    <div class="brain-badge" id="brain-badge">🤖 AI: Chờ thiết lập</div>
     <video id="camera-preview" autoplay playsinline muted></video>
     <canvas id="capture-canvas"></canvas>
 
-    <!-- KHU VỰC GƯƠNG MẶT (CHẠM ĐỂ NÓI) -->
     <div class="face-container" id="robot-face">
         <div class="head-box" id="head-box">
             <div class="eyes-wrapper" id="eyes-wrapper">
@@ -223,11 +208,9 @@
             </div>
             <div class="mouth" id="robot-mouth"></div>
         </div>
-
-        <div class="status-text" id="status-text">Chạm vào màn hình để bắt đầu trò chuyện!</div>
+        <div class="status-text" id="status-text">Chạm vào mặt mình để bắt đầu trò chuyện!</div>
     </div>
 
-    <!-- THANH ĐIỀU KHIỂN NÚT BẤM -->
     <div class="control-bar">
         <button class="btn primary" id="btn-talk">🎤 Nói chuyện</button>
         <button class="btn" id="btn-face">📸 Nhớ mặt</button>
@@ -235,46 +218,33 @@
         <button class="btn" id="btn-settings">⚙️ Cài đặt</button>
     </div>
 
-    <!-- MODAL CẤU HÌNH -->
     <div class="modal" id="settings-modal">
         <div class="modal-content">
             <div class="modal-header">
-                <h3>⚙️ Cấu hình AI</h3>
+                <h3>⚙️ Cấu hình Đa Bộ Não (Multi-AI)</h3>
                 <button class="btn" id="btn-close-modal">Đóng</button>
             </div>
-
             <div class="form-group">
-                <label>🎯 Chế độ ưu tiên:</label>
+                <label>🎯 Chế độ ưu tiên Bộ não AI:</label>
                 <select id="provider-select">
                     <option value="auto">🔄 Tự động (Tự chuyển khi lỗi)</option>
                     <option value="gemini">✨ Ưu tiên Gemini</option>
                     <option value="groq">⚡ Ưu tiên Groq</option>
-                    <option value="grok">🚀 Ưu tiên Grok</option>
                 </select>
             </div>
-
             <div class="form-group">
-                <label>🔑 1. Gemini API Key:</label>
-                <input type="password" id="gemini-key-input" placeholder="AIzaSy...">
+                <label>🔑 1. Google Gemini API Key:</label>
+                <input type="password" id="gemini-key-input" placeholder="Nhập mã AIzaSy...">
             </div>
-
             <div class="form-group">
                 <label>⚡ 2. Groq API Key:</label>
-                <input type="password" id="groq-key-input" placeholder="gsk_...">
+                <input type="password" id="groq-key-input" placeholder="Nhập mã gsk_...">
             </div>
-
-            <div class="form-group">
-                <label>🚀 3. Grok API Key:</label>
-                <input type="password" id="grok-key-input" placeholder="xai-...">
-            </div>
-
             <div class="form-group">
                 <label>🧠 Ghi chú về Chủ nhân:</label>
                 <textarea id="user-facts-input" rows="2" placeholder="Ví dụ: Chủ nhân tên là Hoàng..."></textarea>
             </div>
-
             <div class="memory-stats" id="memory-stats">Đang tải...</div>
-
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                 <button class="btn primary" id="btn-save-settings">💾 Lưu cài đặt</button>
                 <button class="btn" style="background:#da3633;" id="btn-clear-memory">🗑️ Xóa ký ức</button>
@@ -284,19 +254,13 @@
 
 <script>
     // ==========================================
-    // 0. BỘ GẮN SỰ KIỆN CHỐNG LIỆT CẢM ỨNG (TOUCH UNLOCKER)
+    // 0. BỘ GẮN SỰ KIỆN CHỐNG LIỆT CẢM ỨNG
     // ==========================================
     function addTouchListener(elementId, callback) {
         const el = document.getElementById(elementId);
         if (!el) return;
-        el.addEventListener('click', (e) => {
-            e.preventDefault();
-            callback();
-        });
-        el.addEventListener('touchend', (e) => {
-            e.preventDefault();
-            callback();
-        });
+        el.addEventListener('click', (e) => { e.preventDefault(); callback(); });
+        el.addEventListener('touchend', (e) => { e.preventDefault(); callback(); });
     }
 
     const faceEl = document.getElementById('robot-face');
@@ -308,6 +272,7 @@
     const brainBadge = document.getElementById('brain-badge');
 
     let currentState = 'idle';
+    let currentEmotion = '';
 
     setInterval(() => {
         if (currentState === 'speaking') return;
@@ -337,6 +302,28 @@
         if (message) statusText.innerText = message;
     }
 
+    function triggerVoicePulse() {
+        headBox.classList.add('voice-pulse');
+        const lookX = Math.floor(Math.random() * 20) - 10;
+        const lookY = Math.floor(Math.random() * 14) - 7;
+        eyesWrapper.style.transform = `translate(${lookX}px, ${lookY}px)`;
+        setTimeout(() => headBox.classList.remove('voice-pulse'), 160);
+    }
+
+    function reactToLiveSpeech(liveText) {
+        const t = liveText.toLowerCase();
+        triggerVoicePulse();
+        if (t.includes('buồn') || t.includes('mệt') || t.includes('chán')) {
+            faceEl.className = 'face-container listening emo-sad';
+        } else if (t.includes('yêu') || t.includes('thương') || t.includes('ngoan')) {
+            faceEl.className = 'face-container listening emo-love';
+        } else if (t.includes('ghét') || t.includes('giận') || t.includes('mắng')) {
+            faceEl.className = 'face-container listening emo-angry';
+        } else if (t.includes('vui') || t.includes('tuyệt') || t.includes('haha')) {
+            faceEl.className = 'face-container listening emo-happy';
+        }
+    }
+
     // ==========================================
     // 1. LOCALSTORAGE
     // ==========================================
@@ -344,7 +331,6 @@
         PROVIDER: 'xiaozhi_ai_provider',
         GEMINI_KEY: 'xiaozhi_gemini_key',
         GROQ_KEY: 'xiaozhi_groq_key',
-        GROK_KEY: 'xiaozhi_grok_key',
         USER_FACTS: 'xiaozhi_user_facts',
         CHAT_HISTORY: 'xiaozhi_chat_history',
         KNOWN_FACES: 'xiaozhi_known_faces'
@@ -368,8 +354,6 @@
     // 2. CAMERA & MICRO
     // ==========================================
     const video = document.getElementById('camera-preview');
-    const canvas = document.getElementById('capture-canvas');
-
     async function initCamera() {
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ 
@@ -378,7 +362,7 @@
             });
             video.srcObject = stream;
         } catch (err) {
-            console.warn("Camera chưa mở:", err);
+            console.warn("Camera chưa bật:", err);
         }
     }
 
@@ -386,8 +370,7 @@
         try {
             if (!video.srcObject || video.videoWidth === 0) return "";
             canvas.width = 320; canvas.height = 240;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
             return canvas.toDataURL('image/jpeg', 0.5).split(',')[1] || "";
         } catch (e) { return ""; }
     }
@@ -400,35 +383,39 @@
         recognition = new SpeechRecognition();
         recognition.lang = 'vi-VN';
         recognition.continuous = false;
-        recognition.interimResults = false;
+        recognition.interimResults = true; 
 
         recognition.onstart = () => {
             isListening = true;
-            setRobotState('listening', 'Đang lắng nghe...');
+            setRobotState('listening', 'Mình đang lắng nghe...');
         };
         recognition.onresult = (event) => {
-            const transcript = event.results[0][0].transcript;
-            statusText.innerText = `Bạn: "${transcript}"`;
-            processUserInput(transcript);
+            let interim = '', finalStr = '';
+            for (let i = event.resultIndex; i < event.results.length; ++i) {
+                if (event.results[i].isFinal) finalStr += event.results[i][0].transcript;
+                else interim += event.results[i][0].transcript;
+            }
+            if (interim) {
+                statusText.innerText = `Đang nghe: "${interim}..."`;
+                reactToLiveSpeech(interim);
+            }
+            if (finalStr) {
+                statusText.innerText = `Bạn: "${finalStr}"`;
+                processUserInput(finalStr);
+            }
         };
         recognition.onerror = () => {
             isListening = false;
-            setRobotState('idle', 'Chạm vào mặt mình để nói lại nhé!');
+            setRobotState('idle', 'Chạm vào mặt mình để nói lại nhé.');
         };
         recognition.onend = () => { isListening = false; };
     }
 
     function toggleListen() {
         unlockAudio();
-        if (!recognition) {
-            testDirectText();
-            return;
-        }
+        if (!recognition) { testDirectText(); return; }
         if (isListening) recognition.stop();
-        else {
-            window.speechSynthesis.cancel();
-            recognition.start();
-        }
+        else { window.speechSynthesis.cancel(); recognition.start(); }
     }
 
     function testDirectText() {
@@ -495,170 +482,24 @@
     async function processUserInput(userText) {
         const geminiKey = localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || '';
         const groqKey = localStorage.getItem(STORAGE_KEYS.GROQ_KEY) || '';
+        const pref = localStorage.getItem(STORAGE_KEYS.PROVIDER) || 'auto';
 
         if (!geminiKey && !groqKey) {
             toggleModal(true);
-            setRobotState('idle', 'Vui lòng nhập API Key trong Cài đặt!', true);
+            setRobotState('idle', 'Vui lòng nhập ít nhất 1 API Key (Gemini hoặc Groq) trong Cài đặt nhé!', true);
             return;
         }
 
         setRobotState('thinking', 'Đang suy nghĩ...');
 
-        const visionKeywords = ['ai đây', 'nhìn', 'xem', 'cái gì', 'đếm', 'mấy', 'màu gì', 'nhớ mặt'];
+        const visionKeywords = ['ai đây', 'nhìn', 'xem', 'cái gì', 'đếm', 'mấy', 'màu gì', 'nhớ mặt', 'thấy gì'];
         const needsVision = visionKeywords.some(kw => userText.toLowerCase().includes(kw));
         const currentImg = needsVision ? captureFrameBase64() : "";
 
         const userFacts = localStorage.getItem(STORAGE_KEYS.USER_FACTS) || 'Chưa có.';
         const knownFaces = getKnownFaces();
-        let facesSummary = knownFaces.map(f => `- ${f.name}: ${f.description}`).join('\n') || "Chưa có.";
+        let facesSummary = knownFaces.map(f => `- ${f.name}: ${f.description}`).join('\n') || "Chưa có ai.";
 
         const systemPrompt = `Bạn là robot thú cưng Xiaozhi. Trả lời bằng tiếng Việt cực kỳ ngắn gọn (1-2 câu), vui vẻ, đáng yêu.
 Chủ nhân: ${userFacts}
-Người quen đã nhớ: ${facesSummary}`;
-
-        let reply = null;
-        try {
-            if (geminiKey) {
-                reply = await callGeminiBrain(geminiKey, systemPrompt, userText, currentImg, knownFaces);
-            } else if (groqKey) {
-                reply = await callGroqBrain(groqKey, systemPrompt, userText);
-            }
-        } catch (err) {
-            if (groqKey && geminiKey) {
-                try { reply = await callGroqBrain(groqKey, systemPrompt, userText); } catch(e) {}
-            }
-        }
-
-        if (!reply) {
-            setRobotState('idle', 'Lỗi: Không kết nối được AI. Vui lòng kiểm tra lại API Key!', true);
-            return;
-        }
-
-        saveChatMessage('Bạn', userText);
-        saveChatMessage('Xiaozhi', reply);
-        speakReply(reply);
-    }
-
-    async function enrollPersonPrompt() {
-        unlockAudio();
-        const name = prompt("Người đứng trước Camera tên là gì?");
-        if (!name) return;
-        const geminiKey = localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || '';
-        if (!geminiKey) {
-            alert("Cần có Gemini API Key để nhớ mặt!");
-            toggleModal(true);
-            return;
-        }
-
-        setRobotState('thinking', `Đang chụp ảnh ${name}...`);
-        const img = captureFrameBase64();
-        if (!img) {
-            alert("Camera chưa sẵn sàng!");
-            setRobotState('idle', 'Sẵn sàng.');
-            return;
-        }
-
-        try {
-            const desc = await callGeminiBrain(geminiKey, "Trợ lý thị giác.", `Mô tả đặc điểm khuôn mặt, tóc, kính của "${name}" trong 2 câu ngắn.`, img, []);
-            saveKnownFace(name, desc.trim(), img);
-            speakReply(`Em đã nhớ khuôn mặt của ${name} rồi nhé!`);
-        } catch (err) {
-            setRobotState('idle', 'Lỗi lưu mặt: ' + err.message, true);
-        }
-    }
-
-    // ==========================================
-    // 4. GIỌNG NÓI (AUDIO)
-    // ==========================================
-    function unlockAudio() {
-        if ('speechSynthesis' in window) {
-            window.speechSynthesis.speak(new SpeechSynthesisUtterance(''));
-        }
-    }
-
-    let naturalVoice = null;
-    function loadVoices() {
-        if (!('speechSynthesis' in window)) return;
-        const voices = window.speechSynthesis.getVoices();
-        naturalVoice = voices.find(v => v.lang.includes('vi') && (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Neural')))
-                     || voices.find(v => v.lang.includes('vi')) || null;
-    }
-    if ('speechSynthesis' in window) {
-        window.speechSynthesis.onvoiceschanged = loadVoices;
-        loadVoices();
-    }
-
-    function speakReply(text) {
-        setRobotState('speaking', text);
-        if (!('speechSynthesis' in window)) return;
-
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = 'vi-VN';
-        if (naturalVoice) utterance.voice = naturalVoice;
-        utterance.rate = 1.02;
-
-        utterance.onend = () => setRobotState('idle', text);
-        utterance.onerror = () => setRobotState('idle', text);
-        window.speechSynthesis.speak(utterance);
-    }
-
-    // ==========================================
-    // 5. MODAL CÀI ĐẶT
-    // ==========================================
-    function toggleModal(show) {
-        const modal = document.getElementById('settings-modal');
-        if (show) {
-            document.getElementById('provider-select').value = localStorage.getItem(STORAGE_KEYS.PROVIDER) || 'auto';
-            document.getElementById('gemini-key-input').value = localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || '';
-            document.getElementById('groq-key-input').value = localStorage.getItem(STORAGE_KEYS.GROQ_KEY) || '';
-            document.getElementById('grok-key-input').value = localStorage.getItem(STORAGE_KEYS.GROK_KEY) || '';
-            document.getElementById('user-facts-input').value = localStorage.getItem(STORAGE_KEYS.USER_FACTS) || '';
-            updateMemoryStatsUI();
-            modal.classList.add('active');
-        } else {
-            modal.classList.remove('active');
-        }
-    }
-
-    function saveSettings() {
-        localStorage.setItem(STORAGE_KEYS.PROVIDER, document.getElementById('provider-select').value);
-        localStorage.setItem(STORAGE_KEYS.GEMINI_KEY, document.getElementById('gemini-key-input').value.trim());
-        localStorage.setItem(STORAGE_KEYS.GROQ_KEY, document.getElementById('groq-key-input').value.trim());
-        localStorage.setItem(STORAGE_KEYS.GROK_KEY, document.getElementById('grok-key-input').value.trim());
-        localStorage.setItem(STORAGE_KEYS.USER_FACTS, document.getElementById('user-facts-input').value.trim());
-        toggleModal(false);
-        setRobotState('idle', 'Đã lưu cài đặt! Bấm "Gõ thử" hoặc "Nói chuyện" để test.');
-    }
-
-    function updateMemoryStatsUI() {
-        const chats = getChatHistory();
-        const faces = getKnownFaces();
-        document.getElementById('memory-stats').innerHTML = `
-            <b>📊 Bộ nhớ:</b> Đã lưu ${chats.length} câu chat, ${faces.length} khuôn mặt.
-        `;
-    }
-
-    function clearMemory() {
-        if (confirm("Xóa toàn bộ ký ức đã lưu?")) {
-            localStorage.removeItem(STORAGE_KEYS.CHAT_HISTORY);
-            localStorage.removeItem(STORAGE_KEYS.KNOWN_FACES);
-            updateMemoryStatsUI();
-        }
-    }
-
-    // GẮN SỰ KIỆN CẢM ỨNG CHỐNG LIỆT
-    window.onload = () => {
-        initCamera();
-        addTouchListener('robot-face', toggleListen);
-        addTouchListener('btn-talk', toggleListen);
-        addTouchListener('btn-face', enrollPersonPrompt);
-        addTouchListener('btn-test', testDirectText);
-        addTouchListener('btn-settings', () => toggleModal(true));
-        addTouchListener('btn-close-modal', () => toggleModal(false));
-        addTouchListener('btn-save-settings', saveSettings);
-        addTouchListener('btn-clear-memory', clearMemory);
-    };
-</script>
-</body>
-</html>
+Người quen đã nhớ
