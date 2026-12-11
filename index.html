@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Xiaozhi Robot AI - Touch Fixed</title>
+    <title>Xiaozhi Robot AI - Render Fixed</title>
     <style>
         :root {
             --bg-color: #05070a;
@@ -29,7 +29,7 @@
             overflow: hidden;
         }
 
-        /* --- KHU VỰC GƯƠNG MẶT ROBOT --- */
+        /* --- GƯƠNG MẶT ROBOT --- */
         .face-container {
             flex: 1;
             display: flex;
@@ -39,10 +39,11 @@
             position: relative;
             background: radial-gradient(circle at center, #0d1b2a 0%, #05070a 75%);
             z-index: 1;
+            cursor: pointer;
         }
 
         /* KHÔNG CHO BẤT KỲ THÀNH PHẦN GƯƠNG MẶT NÀO CHẶN CẢM ỨNG */
-        .head-box, .eyes-wrapper, .eye, .mouth, .status-text, .brain-badge, .camera-box {
+        .head-box, .eyes-wrapper, .eye, .mouth, .status-text, .brain-badge {
             pointer-events: none !important;
         }
 
@@ -103,7 +104,7 @@
 
         .eye.blink { transform: scaleY(0.05) !important; }
 
-        /* TRẠNG THÁI BIỂU CẢM */
+        /* BIỂU CẢM CHUYỂN ĐỘNG */
         .face-container.listening .eye {
             background: linear-gradient(180deg, #80ffdb 0%, #00f5d4 100%);
             box-shadow: 0 0 45px rgba(0, 245, 212, 0.75);
@@ -133,7 +134,7 @@
         }
         .status-text.error { color: #ff6b6b; font-weight: bold; }
 
-        /* HUY HIỆU AI GÓC TRÊN */
+        /* HUY HIỆU TRẠNG THÁI AI */
         .brain-badge {
             position: absolute; top: 12px; left: 12px;
             background: rgba(17, 21, 28, 0.85); border: 1px solid #30363d;
@@ -141,22 +142,10 @@
             z-index: 10;
         }
 
-        /* BỌC CAMERA GỌN GÀNG - CHỐNG TRÀN LỚP MÀNG PHỦ */
-        .camera-box {
-            position: absolute; top: 12px; right: 12px;
-            width: 75px; height: 55px;
-            z-index: 10;
-            overflow: hidden;
-            border-radius: 8px;
-            border: 1.5px solid rgba(0, 229, 255, 0.4);
-        }
-        #camera-preview {
-            width: 100%; height: 100%;
-            object-fit: cover; opacity: 0.55;
-        }
-        #capture-canvas { display: none; }
+        /* KHUNG CHỨA CAMERA CHẠY NGẦM HOÀN TOÀN */
+        #camera-preview, #capture-canvas { display: none !important; }
 
-        /* --- THANH ĐIỀU KHIỂN NỔI BẬT LÊN TRÊN CÙNG --- */
+        /* --- THANH ĐIỀU KHIỂN NỔI LÊN TRÊN CÙNG --- */
         .control-bar {
             background: var(--panel-bg); 
             padding: 14px 10px; 
@@ -165,7 +154,7 @@
             align-items: center; 
             border-top: 1px solid #21262d;
             position: relative;
-            z-index: 99999 !important; /* LỚP ƯU TIÊN CAO NHẤT ĐỂ LUÔN NHẠY CẢM ỨNG */
+            z-index: 99999 !important; /* Đảm bảo luôn đứng đầu để cảm ứng nhạy */
         }
         .btn {
             background: #1c2128; color: var(--text-color); border: 1px solid #30363d;
@@ -186,8 +175,8 @@
         }
         .modal.active { display: flex !important; }
         .modal-content {
-            background: var(--panel-bg); width: 100%; max-width: 480px;
-            max-height: 80vh; border-radius: 14px; padding: 20px;
+            background: var(--panel-bg); width: 100%; max-width: 500px;
+            max-height: 85vh; border-radius: 14px; padding: 20px;
             overflow-y: auto; border: 1px solid #30363d;
             -webkit-overflow-scrolling: touch;
         }
@@ -209,13 +198,12 @@
 </head>
 <body>
 
-    <!-- GIAO DIỆN HIỂN THỊ TRẠNG THÁI -->
-    <div class="brain-badge" id="brain-badge">🤖 AI: Groq (Llama 3.3)</div>
+    <!-- GIAO DIỆN CHÍNH -->
+    <div class="brain-badge" id="brain-badge">🤖 AI: Chờ thiết lập</div>
     
-    <div class="camera-box">
-        <video id="camera-preview" autoplay playsinline muted></video>
-    </div>
-    <canvas id="capture-canvas"></canvas>
+    <!-- VIDEO VÀ CANVAS CHẠY NGẦM HOÀN TOÀN TRÁNH GÂY ĐƠ MÀN HÌNH -->
+    <video id="camera-preview" autoplay playsinline muted style="display: none;"></video>
+    <canvas id="capture-canvas" style="display: none;"></canvas>
 
     <!-- KHU VỰC GƯƠNG MẶT -->
     <div class="face-container" id="robot-face">
@@ -235,7 +223,7 @@
         <div class="status-text" id="status-text">Chạm vào màn hình để bắt đầu trò chuyện!</div>
     </div>
 
-    <!-- THANH ĐIỀU KHIỂN NÚT BẤM DƯỚI ĐÁY -->
+    <!-- THANH ĐIỀU KHIỂN NÚT BẤM -->
     <div class="control-bar">
         <button class="btn primary" id="btn-talk">🎤 Nói chuyện</button>
         <button class="btn" id="btn-face">📸 Nhớ mặt</button>
@@ -261,12 +249,12 @@
             </div>
 
             <div class="form-group">
-                <label>🔑 1. Google Gemini API Key:</label>
+                <label>🔑 1. Google Gemini API Key (Nếu có):</label>
                 <input type="password" id="gemini-key-input" placeholder="Nhập mã AIzaSy...">
             </div>
 
             <div class="form-group">
-                <label>⚡ 2. Groq API Key:</label>
+                <label>⚡ 2. Groq API Key (Nếu có):</label>
                 <input type="password" id="groq-key-input" placeholder="Nhập mã gsk_...">
             </div>
 
@@ -285,383 +273,11 @@
     </div>
 
 <script>
-    // ==========================================
-    // KHÓA API MẶC ĐỊNH SẼ ĐƯỢC NẠP KHI KHỞI TẠO NẾU LOCALSTORAGE TRỐNG
-    // ==========================================
-    const DEFAULT_GROQ_KEY = "";
-
-    // HÀM GẮN SỰ KIỆN CHỐNG LIỆT TUYỆT ĐỐI CHO ĐIỆN THOẠI DI ĐỘNG
     function addTouchListener(elementId, callback) {
         const el = document.getElementById(elementId);
         if (!el) return;
-        
-        // Sử dụng event listener đơn giản không preventDefault bừa bãi tránh đơ trình duyệt di động
-        el.addEventListener('click', (e) => {
-            callback();
-        });
-        
-        el.addEventListener('touchend', (e) => {
-            callback();
-        });
+        el.addEventListener('click', (e) => { callback(); });
+        el.addEventListener('touchend', (e) => { callback(); });
     }
 
-    const faceEl = document.getElementById('robot-face');
-    const headBox = document.getElementById('head-box');
-    const eyesWrapper = document.getElementById('eyes-wrapper');
-    const eyeLeft = document.getElementById('eye-left');
-    const eyeRight = document.getElementById('eye-right');
-    const statusText = document.getElementById('status-text');
-    const brainBadge = document.getElementById('brain-badge');
-
-    let currentState = 'idle';
-
-    // Hiệu ứng chớp mắt tự nhiên
-    setInterval(() => {
-        if (currentState === 'speaking') return;
-        eyeLeft.classList.add('blink');
-        eyeRight.classList.add('blink');
-        setTimeout(() => {
-            eyeLeft.classList.remove('blink');
-            eyeRight.classList.remove('blink');
-        }, 130);
-    }, 3500);
-
-    // Hiệu ứng liếc mắt
-    setInterval(() => {
-        if (currentState === 'idle') {
-            const randX = Math.floor(Math.random() * 40) - 20;
-            const randY = Math.floor(Math.random() * 24) - 12;
-            eyesWrapper.style.transform = `translate(${randX}px, ${randY}px)`;
-        } else if (currentState === 'thinking') {
-            eyesWrapper.style.transform = `translate(16px, -14px)`;
-        }
-    }, 2000);
-
-    function setRobotState(state, message, isError = false) {
-        currentState = state;
-        faceEl.className = `face-container ${state !== 'idle' ? state : ''}`.trim();
-        statusText.className = 'status-text' + (isError ? ' error' : '');
-        if (state === 'listening') eyesWrapper.style.transform = 'translate(0px, 0px)';
-        if (message) statusText.innerText = message;
-    }
-
-    // ==========================================
-    // LOCALSTORAGE
-    // ==========================================
-    const STORAGE_KEYS = {
-        PROVIDER: 'xiaozhi_ai_provider',
-        GEMINI_KEY: 'xiaozhi_gemini_key',
-        GROQ_KEY: 'xiaozhi_groq_key',
-        USER_FACTS: 'xiaozhi_user_facts',
-        CHAT_HISTORY: 'xiaozhi_chat_history',
-        KNOWN_FACES: 'xiaozhi_known_faces'
-    };
-
-    function getChatHistory() { return JSON.parse(localStorage.getItem(STORAGE_KEYS.CHAT_HISTORY) || '[]'); }
-    function saveChatMessage(role, text) {
-        let history = getChatHistory();
-        history.push({ role, text, time: new Date().toLocaleString('vi-VN') });
-        if (history.length > 25) history = history.slice(-25);
-        localStorage.setItem(STORAGE_KEYS.CHAT_HISTORY, JSON.stringify(history));
-    }
-    function getKnownFaces() { return JSON.parse(localStorage.getItem(STORAGE_KEYS.KNOWN_FACES) || '[]'); }
-    function saveKnownFace(name, description, imageBase64) {
-        let faces = getKnownFaces();
-        faces.push({ name, description, imageBase64, date: new Date().toLocaleDateString('vi-VN') });
-        localStorage.setItem(STORAGE_KEYS.KNOWN_FACES, JSON.stringify(faces));
-    }
-
-    // ==========================================
-    // CAMERA & MICRO
-    // ==========================================
-    const video = document.getElementById('camera-preview');
-    const canvas = document.getElementById('capture-canvas');
-
-    async function initCamera() {
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({ 
-                video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 } }, 
-                audio: false 
-            });
-            video.srcObject = stream;
-        } catch (err) {
-            console.warn("Camera chưa mở:", err);
-        }
-    }
-
-    function captureFrameBase64() {
-        try {
-            if (!video.srcObject || video.videoWidth === 0) return "";
-            canvas.width = 320; canvas.height = 240;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            return canvas.toDataURL('image/jpeg', 0.5).split(',') || "";
-        } catch (e) { return ""; }
-    }
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    let recognition = null;
-    let isListening = false;
-
-    if (SpeechRecognition) {
-        recognition = new SpeechRecognition();
-        recognition.lang = 'vi-VN';
-        recognition.continuous = false;
-        recognition.interimResults = false;
-
-        recognition.onstart = () => {
-            isListening = true;
-            setRobotState('listening', 'Mình đang lắng nghe...');
-        };
-        recognition.onresult = (event) => {
-            const transcript = event.results[0][0].transcript;
-            statusText.innerText = `Bạn: "${transcript}"`;
-            processUserInput(transcript);
-        };
-        recognition.onerror = () => {
-            isListening = false;
-            setRobotState('idle', 'Chạm vào mặt mình để nói lại nhé!');
-        };
-        recognition.onend = () => { isListening = false; };
-    }
-
-    function toggleListen() {
-        unlockAudio();
-        if (!recognition) { testDirectText(); return; }
-        if (isListening) recognition.stop();
-        else {
-            window.speechSynthesis.cancel();
-            recognition.start();
-        }
-    }
-
-    function testDirectText() {
-        unlockAudio();
-        const text = prompt("Nhập câu hỏi để trò chuyện:");
-        if (text) {
-            statusText.innerText = `Bạn: "${text}"`;
-            processUserInput(text);
-        }
-    }
-
-    // ==========================================
-    // 3. AI HANDLERS
-    // ==========================================
-    async function callGeminiBrain(apiKey, systemPrompt, userText, currentImg, knownFaces) {
-        const models = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-2.5-flash'];
-        let parts = [{ text: `${systemPrompt}\n\nNgười dùng: "${userText}"` }];
-
-        if (currentImg) {
-            knownFaces.slice(-2).forEach(f => {
-                if (f.imageBase64) {
-                    parts.push({ text: `Mẫu của [${f.name}]:` });
-                    parts.push({ inlineData: { mimeType: "image/jpeg", data: f.imageBase64 } });
-                }
-            });
-            parts.push({ text: "Ảnh hiện tại:" });
-            parts.push({ inlineData: { mimeType: "image/jpeg", data: currentImg } });
-        }
-
-        for (const model of models) {
-            try {
-                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ contents: [{ parts }] })
-                });
-                if (!res.ok) continue;
-                const data = await res.json();
-                const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (text) {
-                    brainBadge.innerText = `🧠 AI: Gemini (${model})`;
-                    return text;
-                }
-            } catch (e) {}
-        }
-        throw new Error("Gemini API Key không hợp lệ hoặc lỗi mạng");
-    }
-
-    async function callGroqBrain(apiKey, systemPrompt, userText) {
-        const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-            body: JSON.stringify({
-                model: "llama-3.3-70b-versatile",
-                messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userText }]
-            })
-        });
-        if (!res.ok) throw new Error("Groq API lỗi");
-        const data = await res.json();
-        brainBadge.innerText = `⚡ AI: Groq (Llama 3.3)`;
-        return data.choices[0].message.content;
-    }
-
-    async function processUserInput(userText) {
-        const geminiKey = localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || '';
-        const groqKey = localStorage.getItem(STORAGE_KEYS.GROQ_KEY) || DEFAULT_GROQ_KEY;
-        const pref = localStorage.getItem(STORAGE_KEYS.PROVIDER) || 'auto';
-
-        if (!geminiKey && !groqKey) {
-            toggleModal(true);
-            setRobotState('idle', 'Vui lòng nhập ít nhất 1 API Key (Gemini hoặc Groq) trong Cài đặt nhé!', true);
-            return;
-        }
-
-        setRobotState('thinking', 'Đang suy nghĩ...');
-
-        const visionKeywords = ['ai đây', 'nhìn', 'xem', 'cái gì', 'đếm', 'mấy', 'màu gì', 'nhớ mặt', 'thấy gì'];
-        const needsVision = visionKeywords.some(kw => userText.toLowerCase().includes(kw));
-        const currentImg = needsVision ? captureFrameBase64() : "";
-
-        const userFacts = localStorage.getItem(STORAGE_KEYS.USER_FACTS) || 'Chưa có.';
-        const knownFaces = getKnownFaces();
-        let facesSummary = knownFaces.map(f => `- ${f.name}: ${f.description}`).join('\n') || "Chưa có ai.";
-
-        const systemPrompt = `Bạn là robot thú cưng Xiaozhi. Trả lời bằng tiếng Việt cực kỳ ngắn gọn (1-2 câu), vui vẻ, đáng yêu.
-Chủ nhân: ${userFacts}
-Người quen đã nhớ: ${facesSummary}`;
-
-        let reply = null;
-        let queue = (pref === 'groq') ? ['groq', 'gemini'] : (needsVision ? ['gemini', 'groq'] : ['groq', 'gemini']);
-
-        for (const provider of queue) {
-            try {
-                if (provider === 'gemini' && geminiKey) {
-                    reply = await callGeminiBrain(geminiKey, systemPrompt, userText, currentImg, knownFaces);
-                    break;
-                } else if (provider === 'groq' && groqKey) {
-                    reply = await callGroqBrain(groqKey, systemPrompt, userText);
-                    break;
-                }
-            } catch (err) {
-                console.warn(`Kênh ${provider} lỗi, thử tự động chuyển...`);
-            }
-        }
-
-        if (!reply) {
-            setRobotState('idle', 'Lỗi: Không kết nối được AI. Vui lòng kiểm tra lại API Key trong cài đặt!', true);
-            return;
-        }
-
-        saveChatMessage('Bạn', userText);
-        saveChatMessage('Xiaozhi', reply);
-        speakReply(reply);
-    }
-
-    async function enrollPersonPrompt() {
-        unlockAudio();
-        const name = prompt("Người đứng trước Camera tên là gì?");
-        if (!name) return;
-        const geminiKey = localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || '';
-        if (!geminiKey) {
-            alert("Cần có Gemini API Key để thực hiện nhận diện và nhớ mặt!");
-            toggleModal(true);
-            return;
-        }
-
-        setRobotState('thinking', `Đang chụp ảnh và ghi nhớ ${name}...`);
-        const img = captureFrameBase64();
-        if (!img) {
-            alert("Camera chưa sẵn sàng hoặc bị chặn!");
-            setRobotState('idle', 'Sẵn sàng.');
-            return;
-        }
-
-        try {
-            const desc = await callGeminiBrain(geminiKey, "Trợ lý thị giác.", `Mô tả đặc điểm khuôn mặt, tóc, kính của "${name}" trong 2 câu ngắn.`, img, []);
-            saveKnownFace(name, desc.trim(), img);
-            speakReply(`Em đã nhớ khuôn mặt của ${name} rồi nhé!`);
-        } catch (err) {
-            setRobotState('idle', 'Lỗi lưu mặt: ' + err.message, true);
-        }
-    }
-
-    function unlockAudio() {
-        if ('speechSynthesis' in window) {
-            window.speechSynthesis.speak(new SpeechSynthesisUtterance(''));
-        }
-    }
-
-    let naturalVoice = null;
-    function loadVoices() {
-        if (!('speechSynthesis' in window)) return;
-        const voices = window.speechSynthesis.getVoices();
-        naturalVoice = voices.find(v => v.lang.includes('vi') && (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Neural')))
-                     || voices.find(v => v.lang.includes('vi')) || null;
-    }
-    if ('speechSynthesis' in window) {
-        window.speechSynthesis.onvoiceschanged = loadVoices;
-        loadVoices();
-    }
-
-    function speakReply(text) {
-        setRobotState('speaking', text);
-        if (!('speechSynthesis' in window)) return;
-
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = 'vi-VN';
-        if (naturalVoice) utterance.voice = naturalVoice;
-        utterance.rate = 1.02;
-
-        utterance.onend = () => setRobotState('idle', text);
-        utterance.onerror = () => setRobotState('idle', text);
-        window.speechSynthesis.speak(utterance);
-    }
-
-    function toggleModal(show) {
-        const modal = document.getElementById('settings-modal');
-        if (show) {
-            document.getElementById('provider-select').value = localStorage.getItem(STORAGE_KEYS.PROVIDER) || 'auto';
-            document.getElementById('gemini-key-input').value = localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || '';
-            document.getElementById('groq-key-input').value = localStorage.getItem(STORAGE_KEYS.GROQ_KEY) || '';
-            document.getElementById('user-facts-input').value = localStorage.getItem(STORAGE_KEYS.USER_FACTS) || '';
-            updateMemoryStatsUI();
-            modal.classList.add('active');
-        } else {
-            modal.classList.remove('active');
-        }
-    }
-
-    function saveSettings() {
-        localStorage.setItem(STORAGE_KEYS.PROVIDER, document.getElementById('provider-select').value);
-        localStorage.setItem(STORAGE_KEYS.GEMINI_KEY, document.getElementById('gemini-key-input').value.trim());
-        localStorage.setItem(STORAGE_KEYS.GROQ_KEY, document.getElementById('groq-key-input').value.trim());
-        localStorage.setItem(STORAGE_KEYS.USER_FACTS, document.getElementById('user-facts-input').value.trim());
-        toggleModal(false);
-        setRobotState('idle', 'Đã lưu cấu hình!');
-    }
-
-    function updateMemoryStatsUI() {
-        const chats = getChatHistory();
-        const faces = getKnownFaces();
-        document.getElementById('memory-stats').innerHTML = `
-            <b>📊 Bộ nhớ LocalStorage:</b><br>
-            - Hội thoại đã lưu: <b>${chats.length}</b> câu<br>
-            - Khuôn mặt đã nhớ: <b>${faces.length}</b> (${faces.map(f => f.name).join(', ') || 'Chưa có'})
-        `;
-    }
-
-    function clearMemory() {
-        if (confirm("Xóa toàn bộ ký ức?")) {
-            localStorage.removeItem(STORAGE_KEYS.CHAT_HISTORY);
-            localStorage.removeItem(STORAGE_KEYS.KNOWN_FACES);
-            updateMemoryStatsUI();
-        }
-    }
-
-    // KHỞI TẠO CÁC NÚT BẤM VỚI ĐỘ ƯU TIÊN CAO
-    window.onload = () => { 
-        initCamera(); 
-        addTouchListener('robot-face', toggleListen);
-        addTouchListener('btn-talk', toggleListen);
-        addTouchListener('btn-face', enrollPersonPrompt);
-        addTouchListener('btn-test', testDirectText);
-        addTouchListener('btn-settings', () => toggleModal(true));
-        addTouchListener('btn-close-modal', () => toggleModal(false));
-        addTouchListener('btn-save-settings', saveSettings);
-        addTouchListener('btn-clear-memory', clearMemory);
-    };
-</script>
-</body>
-</html>
+    const faceEl = 
