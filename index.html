@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Xiaozhi AI Robot v6.2 - Groq Extended</title>
+    <title>Xiaozhi AI Robot v6.3 - Groq Auto Models</title>
     <style>
         :root {
             --bg: #05070a;
@@ -247,7 +247,7 @@
         <div class="mouth"></div>
 
         <div class="reply-box" id="reply-box" onclick="event.stopPropagation()">
-            Chào anh Hoàng! Bấm nút <b>[⚙️ Cài đặt API]</b> để dán Groq API Key (<code>gsk_...</code>) và cấu hình giọng nói nhé.
+            Chào anh Hoàng! Bấm nút <b>[⚙️ Cài đặt API]</b> để dán Groq API Key và tải danh sách model đang hoạt động nhé.
         </div>
     </div>
 
@@ -274,35 +274,24 @@
 
             <div class="field">
                 <label>🔑 Groq API Key (Lấy tại console.groq.com):</label>
-                <input type="password" id="inp-groq" placeholder="Dán mã gsk_... vào đây">
+                <div style="display:flex; gap:6px;">
+                    <input type="password" id="inp-groq" placeholder="Dán mã gsk_... vào đây">
+                    <button type="button" class="btn blue" onclick="fetchGroqModels(true)">🔄 Tải model</button>
+                </div>
+            </div>
+
+            <div class="field">
+                <label>⚡ Model Chat (LLM) — Chọn từ danh sách hoặc nhập tay:</label>
+                <input type="text" id="inp-model" list="groq-model-list" placeholder="Bấm 'Tải model' ở trên để lấy danh sách...">
+                <datalist id="groq-model-list"></datalist>
             </div>
 
             <div class="row-2">
-                <div class="field">
-                    <label>⚡ Model Chat (LLM):</label>
-                    <select id="inp-model">
-                        <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
-                        <option value="llama-3.1-8b-instant">llama-3.1-8b-instant</option>
-                        <option value="qwen/qwen3-32b">qwen/qwen3-32b</option>
-                        <option value="gemma2-9b-it">gemma2-9b-it</option>
-                    </select>
-                </div>
-
                 <div class="field">
                     <label>🎙️ Bộ nhận diện giọng nói (STT):</label>
                     <select id="inp-stt-mode">
                         <option value="webspeech">Trình duyệt (WebSpeech)</option>
                         <option value="whisper">Groq Whisper (Audio API)</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="row-2">
-                <div class="field">
-                    <label>🎧 Model Whisper STT:</label>
-                    <select id="inp-whisper-model">
-                        <option value="whisper-large-v3-turbo">whisper-large-v3-turbo</option>
-                        <option value="whisper-large-v3">whisper-large-v3</option>
                     </select>
                 </div>
 
@@ -317,6 +306,15 @@
             </div>
 
             <div class="field">
+                <label>🎧 Model Whisper STT (tự cập nhật khi tải model):</label>
+                <input type="text" id="inp-whisper-model" list="groq-whisper-list" value="whisper-large-v3-turbo">
+                <datalist id="groq-whisper-list">
+                    <option value="whisper-large-v3-turbo"></option>
+                    <option value="whisper-large-v3"></option>
+                </datalist>
+            </div>
+
+            <div class="field">
                 <label>🧠 Thông tin Chủ nhân & Vai trò Robot:</label>
                 <textarea id="inp-facts" rows="2" placeholder="Ví dụ: Chủ nhân tên Hoàng, kỹ thuật viên, thích thẳng thắn và thực tế..."></textarea>
             </div>
@@ -328,11 +326,10 @@
                     <button type="button" class="btn green" onclick="captureAndSaveFace()">Chụp & Lưu</button>
                 </div>
                 <div class="face-chip-list" id="face-chip-list"></div>
-                <div class="hint">Lưu ý: Các model chat text trên Groq hiện chưa nhận diện khuôn mặt trực tiếp từ ảnh như model Vision.</div>
             </div>
 
             <div class="diag-box" id="diag-box">
-                📌 Dán mã Key <code>gsk_...</code> vào ô trên → Bấm <b>"🧪 Kiểm tra API"</b> để test kết nối.
+                📌 Dán mã Key vào ô trên → Bấm <b>"🔄 Tải model"</b> để lấy đúng các model đang mở cho Key của bạn.
             </div>
 
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -348,6 +345,7 @@
     const STORE = {
         GROQ: 'v6_groq_key',
         MODEL: 'v6_groq_model',
+        MODELS_CACHE: 'v6_groq_models_cache',
         STT_MODE: 'v6_groq_stt_mode',
         WHISPER_MODEL: 'v6_groq_whisper_model',
         TEMP: 'v6_groq_temp',
@@ -356,11 +354,12 @@
         FACES: 'v6_faces'
     };
 
+    const GROQ_MODELS_URL = 'https://api.groq.com/openai/v1/models';
     const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
     const GROQ_AUDIO_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
 
     const DEFAULTS = {
-        MODEL: 'llama-3.3-70b-versatile',
+        MODEL: '',
         STT_MODE: 'webspeech',
         WHISPER_MODEL: 'whisper-large-v3-turbo',
         TEMP: '0.7'
@@ -415,9 +414,9 @@
     function getConfig() {
         return {
             key: (localStorage.getItem(STORE.GROQ) || '').trim(),
-            model: localStorage.getItem(STORE.MODEL) || DEFAULTS.MODEL,
+            model: (localStorage.getItem(STORE.MODEL) || DEFAULTS.MODEL).trim(),
             sttMode: localStorage.getItem(STORE.STT_MODE) || DEFAULTS.STT_MODE,
-            whisperModel: localStorage.getItem(STORE.WHISPER_MODEL) || DEFAULTS.WHISPER_MODEL,
+            whisperModel: (localStorage.getItem(STORE.WHISPER_MODEL) || DEFAULTS.WHISPER_MODEL).trim(),
             temp: parseFloat(localStorage.getItem(STORE.TEMP) || DEFAULTS.TEMP),
             facts: (localStorage.getItem(STORE.FACTS) || '').trim()
         };
@@ -454,11 +453,11 @@
 
     function updateStatusBar() {
         const cfg = getConfig();
-        if (cfg.key && cfg.key.startsWith('gsk_')) {
+        if (cfg.key && cfg.model) {
             aiBadge.textContent = `🤖 ${cfg.model.split('/').pop()}`;
             aiBadge.className = 'badge online';
         } else if (cfg.key) {
-            aiBadge.textContent = '🤖 Groq: Key lạ';
+            aiBadge.textContent = '🤖 Groq: Chưa chọn model';
             aiBadge.className = 'badge';
         } else {
             aiBadge.textContent = '🤖 Groq: Chưa có Key';
@@ -467,7 +466,68 @@
         sttModeLabel.textContent = cfg.sttMode === 'whisper' ? 'STT: Whisper' : 'STT: WebSpeech';
     }
 
-    // --- 3. CÀI ĐẶT & KIỂM TRA API ---
+    // --- 3. TẢI DANH SÁCH MODEL TỰ ĐỘNG TỪ GROQ ---
+    function populateModelDatalists(models) {
+        const chatList = document.getElementById('groq-model-list');
+        const whisperList = document.getElementById('groq-whisper-list');
+
+        const chatModels = models.filter(id => !id.toLowerCase().includes('whisper') && !id.toLowerCase().includes('guard') && !id.toLowerCase().includes('tts'));
+        const whisperModels = models.filter(id => id.toLowerCase().includes('whisper'));
+
+        chatList.innerHTML = chatModels.map(id => `<option value="${escapeHtml(id)}"></option>`).join('');
+        if (whisperModels.length) {
+            whisperList.innerHTML = whisperModels.map(id => `<option value="${escapeHtml(id)}"></option>`).join('');
+        }
+        return { chatModels, whisperModels };
+    }
+
+    async function fetchGroqModels(showFeedback = false) {
+        const key = document.getElementById('inp-groq').value.trim();
+        if (!key) {
+            if (showFeedback) diagBox.innerHTML = '⚠️ Bạn chưa dán Groq API Key vào ô phía trên.';
+            return [];
+        }
+        if (showFeedback) diagBox.innerHTML = '⏳ Đang lấy danh sách model đang hoạt động từ Groq...';
+
+        try {
+            const res = await fetch(GROQ_MODELS_URL, {
+                method: 'GET',
+                headers: { 'Authorization': `Bearer ${key}` }
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error?.message || `HTTP ${res.status}`);
+            }
+            const allIds = (data.data || [])
+                .filter(m => m.active !== false)
+                .map(m => m.id)
+                .sort();
+
+            localStorage.setItem(STORE.MODELS_CACHE, JSON.stringify(allIds));
+            const { chatModels, whisperModels } = populateModelDatalists(allIds);
+
+            const modelInput = document.getElementById('inp-model');
+            if (chatModels.length && (!modelInput.value.trim() || !chatModels.includes(modelInput.value.trim()))) {
+                const preferred = chatModels.find(id => id.includes('llama') || id.includes('qwen') || id.includes('gpt')) || chatModels[0];
+                modelInput.value = preferred;
+            }
+            if (whisperModels.length) {
+                document.getElementById('inp-whisper-model').value = whisperModels[0];
+            }
+
+            if (showFeedback) {
+                diagBox.innerHTML = `✅ Đã tải <b>${chatModels.length}</b> model chat khả dụng:<br><span style="font-size:0.78rem;color:#8b949e;">${chatModels.map(escapeHtml).join(', ')}</span>`;
+            }
+            return chatModels;
+        } catch (err) {
+            if (showFeedback) {
+                diagBox.innerHTML = `❌ <b>Không tải được danh sách model:</b> ${escapeHtml(err.message)}`;
+            }
+            return [];
+        }
+    }
+
+    // --- 4. CÀI ĐẶT & KIỂM TRA API ---
     function renderFaceChips() {
         const faces = getList(STORE.FACES);
         if (!faces.length) {
@@ -494,6 +554,14 @@
         document.getElementById('inp-whisper-model').value = cfg.whisperModel;
         document.getElementById('inp-temp').value = String(cfg.temp);
         document.getElementById('inp-facts').value = cfg.facts;
+
+        const cachedModels = getList(STORE.MODELS_CACHE);
+        if (cachedModels.length) {
+            populateModelDatalists(cachedModels);
+        } else if (cfg.key) {
+            fetchGroqModels(true);
+        }
+
         renderFaceChips();
         settingsPanel.classList.add('open');
     }
@@ -504,16 +572,18 @@
 
     function saveAllSettings() {
         const key = document.getElementById('inp-groq').value.trim();
-        const model = document.getElementById('inp-model').value;
+        const model = document.getElementById('inp-model').value.trim();
         const sttMode = document.getElementById('inp-stt-mode').value;
-        const whisperModel = document.getElementById('inp-whisper-model').value;
+        const whisperModel = document.getElementById('inp-whisper-model').value.trim() || DEFAULTS.WHISPER_MODEL;
         const temp = document.getElementById('inp-temp').value;
         const facts = document.getElementById('inp-facts').value.trim();
 
         if (key) localStorage.setItem(STORE.GROQ, key);
         else localStorage.removeItem(STORE.GROQ);
 
-        localStorage.setItem(STORE.MODEL, model);
+        if (model) localStorage.setItem(STORE.MODEL, model);
+        else localStorage.removeItem(STORE.MODEL);
+
         localStorage.setItem(STORE.STT_MODE, sttMode);
         localStorage.setItem(STORE.WHISPER_MODEL, whisperModel);
         localStorage.setItem(STORE.TEMP, temp);
@@ -523,13 +593,13 @@
 
         updateStatusBar();
         closeSettingsPanel();
-        setReply(`Đã lưu cấu hình Groq (<b>${escapeHtml(model)}</b>)! Bấm vào mặt robot hoặc gõ câu hỏi nhé.`, 'success');
+        setReply(`Đã lưu cấu hình Groq (<b>${escapeHtml(model || 'chưa chọn model')}</b>)!`, 'success');
     }
 
     function resetStorage() {
         Object.values(STORE).forEach(k => localStorage.removeItem(k));
         document.getElementById('inp-groq').value = '';
-        document.getElementById('inp-model').value = DEFAULTS.MODEL;
+        document.getElementById('inp-model').value = '';
         document.getElementById('inp-stt-mode').value = DEFAULTS.STT_MODE;
         document.getElementById('inp-whisper-model').value = DEFAULTS.WHISPER_MODEL;
         document.getElementById('inp-temp').value = DEFAULTS.TEMP;
@@ -542,12 +612,23 @@
 
     async function runApiDiagnostics() {
         const key = document.getElementById('inp-groq').value.trim();
-        const model = document.getElementById('inp-model').value;
         if (!key) {
             diagBox.innerHTML = '⚠️ Bạn chưa dán Groq API Key vào ô phía trên.';
             return;
         }
-        diagBox.innerHTML = `⏳ Đang kiểm tra Chat API (<code>${escapeHtml(model)}</code>)...`;
+
+        let model = document.getElementById('inp-model').value.trim();
+        if (!model) {
+            const fetched = await fetchGroqModels(false);
+            model = document.getElementById('inp-model').value.trim() || fetched[0] || '';
+        }
+
+        if (!model) {
+            diagBox.innerHTML = '❌ Không tìm thấy model chat nào khả dụng trên API Key này.';
+            return;
+        }
+
+        diagBox.innerHTML = `⏳ Đang kiểm tra kết nối với <code>${escapeHtml(model)}</code>...`;
         try {
             const res = await fetch(GROQ_CHAT_URL, {
                 method: 'POST',
@@ -570,13 +651,13 @@
             localStorage.setItem(STORE.GROQ, key);
             localStorage.setItem(STORE.MODEL, model);
             updateStatusBar();
-            diagBox.innerHTML = `✅ <b>Kết nối Groq thành công!</b><br>Phản hồi: <i>"${escapeHtml(reply)}"</i>`;
+            diagBox.innerHTML = `✅ <b>Kết nối thành công với ${escapeHtml(model)}!</b><br>Phản hồi: <i>"${escapeHtml(reply)}"</i>`;
         } catch (err) {
-            diagBox.innerHTML = `❌ <b>Lỗi kết nối Groq:</b> ${escapeHtml(err.message)}`;
+            diagBox.innerHTML = `❌ <b>Lỗi (${escapeHtml(model)}):</b> ${escapeHtml(err.message)}<br>👉 Bấm <b>"🔄 Tải model"</b> ở trên để chọn model khác trong danh sách.`;
         }
     }
 
-    // --- 4. CAMERA & LƯU KHUÔN MẶT CỤC BỘ ---
+    // --- 5. CAMERA & LƯU KHUÔN MẶT CỤC BỘ ---
     async function ensureCamera() {
         if (camStream) return true;
         try {
@@ -636,11 +717,11 @@
         }, 400);
     }
 
-    // --- 5. GIAO TIẾP GROQ CHAT ---
+    // --- 6. GIAO TIẾP GROQ CHAT ---
     async function askGroq(userText) {
         const cfg = getConfig();
-        if (!cfg.key) {
-            setReply('Chưa có Groq API Key! Bấm <b>[⚙️ Cài đặt API]</b> để nhập mã <code>gsk_...</code> nhé.', 'error');
+        if (!cfg.key || !cfg.model) {
+            setReply('Chưa đủ cấu hình! Vào <b>[⚙️ Cài đặt API]</b>, dán Key và bấm <b>[🔄 Tải model]</b> rồi lưu lại nhé.', 'error');
             return;
         }
 
@@ -701,7 +782,7 @@ Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (
         askGroq(text);
     }
 
-    // --- 6. GIỌNG NÓI: WEBSPEECH HOẶC GROQ WHISPER + TTS ---
+    // --- 7. GIỌNG NÓI: WEBSPEECH HOẶC GROQ WHISPER + TTS ---
     function speakText(text) {
         if (!('speechSynthesis' in window)) {
             setMood('');
@@ -865,7 +946,7 @@ Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (
     // Khởi tạo trạng thái ban đầu
     updateStatusBar();
     const initCfg = getConfig();
-    if (initCfg.key) {
+    if (initCfg.key && initCfg.model) {
         setReply(`Chào anh Hoàng! Xiaozhi đã sẵn sàng với <b>${escapeHtml(initCfg.model)}</b>. Bấm vào mặt em hoặc gõ câu hỏi nhé.`);
     }
 </script>
