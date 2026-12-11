@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Xiaozhi Robot AI - Perfect Connection</title>
+    <title>Xiaozhi Robot AI - Clean & Unlocked</title>
     <style>
         :root {
             --bg-color: #05070a;
@@ -27,6 +27,7 @@
             height: 100vh;
             height: 100dvh;
             overflow: hidden;
+            position: relative;
         }
 
         /* --- GƯƠNG MẶT ROBOT --- */
@@ -39,11 +40,10 @@
             position: relative;
             background: radial-gradient(circle at center, #0d1b2a 0%, #05070a 75%);
             z-index: 1;
-            cursor: pointer;
         }
 
-        /* KHÔNG CHO BẤT KỲ THÀNH PHẦN GƯƠNG MẶT NÀO CHẶN CẢM ỨNG */
-        .head-box, .eyes-wrapper, .eye, .mouth, .status-text, .brain-badge {
+        /* ĐẢM BẢO GƯƠNG MẶT KHÔNG CHE ĐÈ CẢM ỨNG CỦA THANH NÚT BẤM */
+        .head-box, .eyes-wrapper, .eye, .mouth, .status-text, .brain-badge, .camera-box {
             pointer-events: none !important;
         }
 
@@ -142,10 +142,10 @@
             z-index: 10;
         }
 
-        /* KHUNG CHỨA CAMERA CHẠY NGẦM HOÀN TOÀN TRÁNH ĐEN MÀN HÌNH */
+        /* KHUNG CHỨA CAMERA CHẠY NGẦM HOÀN TOÀN TRÁNH GÂY LỖI ĐƠ MÀN HÌNH */
         #camera-preview, #capture-canvas { display: none !important; }
 
-        /* --- THANH ĐIỀU KHIỂN NỔI LÊN TRÊN CÙNG --- */
+        /* --- THANH ĐIỀU KHIỂN NỔI LÊN TRÊN CÙNG (Z-INDEX 99999) --- */
         .control-bar {
             background: var(--panel-bg); 
             padding: 14px 10px; 
@@ -154,7 +154,7 @@
             align-items: center; 
             border-top: 1px solid #21262d;
             position: relative;
-            z-index: 99999 !important; /* Đảm bảo luôn đứng đầu để cảm ứng nhạy */
+            z-index: 99999 !important; /* Lớp ưu tiên cao nhất chống liệt cảm ứng */
         }
         .btn {
             background: #1c2128; color: var(--text-color); border: 1px solid #30363d;
@@ -199,14 +199,13 @@
 <body>
 
     <!-- GIAO DIỆN CHÍNH -->
-    <div class="brain-badge" id="brain-badge">🤖 AI: Chờ kết nối</div>
+    <div class="brain-badge" id="brain-badge">🤖 AI: Chờ thiết lập</div>
     
-    <!-- VIDEO VÀ CANVAS CHẠY NGẦM HOÀN TOÀN TRÁNH GÂY ĐƠ MÀN HÌNH -->
     <video id="camera-preview" autoplay playsinline muted style="display: none;"></video>
     <canvas id="capture-canvas" style="display: none;"></canvas>
 
-    <!-- KHU VỰC GƯƠNG MẶT -->
-    <div class="face-container" id="robot-face">
+    <!-- KHU VỰC GƯƠNG MẶT (Bấm vào gương mặt để kích hoạt nói chuyện) -->
+    <div class="face-container" id="robot-face" onclick="toggleListen()" style="cursor: pointer;">
         <div class="head-box" id="head-box">
             <div class="eyes-wrapper" id="eyes-wrapper">
                 <div class="eye left" id="eye-left">
@@ -223,12 +222,12 @@
         <div class="status-text" id="status-text">Chạm vào màn hình để bắt đầu trò chuyện!</div>
     </div>
 
-    <!-- THANH ĐIỀU KHIỂN NÚT BẤM -->
+    <!-- THANH ĐIỀU KHIỂN NÚT BẤM (Dùng onclick trực tiếp chống đơ cảm ứng tuyệt đối) -->
     <div class="control-bar">
-        <button class="btn primary" id="btn-talk">🎤 Nói chuyện</button>
-        <button class="btn" id="btn-face">📸 Nhớ mặt</button>
-        <button class="btn" id="btn-test">💬 Gõ thử</button>
-        <button class="btn" id="btn-settings">⚙️ Cài đặt</button>
+        <button class="btn primary" onclick="toggleListen()">🎤 Nói chuyện</button>
+        <button class="btn" onclick="enrollPersonPrompt()">📸 Nhớ mặt</button>
+        <button class="btn" onclick="testDirectText()">💬 Gõ thử</button>
+        <button class="btn" onclick="toggleModal(true)">⚙️ Cài đặt</button>
     </div>
 
     <!-- MODAL CẤU HÌNH -->
@@ -236,25 +235,25 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h3>⚙️ Cấu hình Đa Bộ Não (Multi-AI)</h3>
-                <button class="btn" id="btn-close-modal">Đóng</button>
+                <button class="btn" onclick="toggleModal(false)">Đóng</button>
             </div>
 
             <div class="form-group">
                 <label>🎯 Chế độ ưu tiên Bộ não AI:</label>
                 <select id="provider-select">
                     <option value="auto">🔄 Tự động (Ưu tiên Groq, lỗi tự chuyển Gemini)</option>
-                    <option value="groq">⚡ Ưu tiên Groq (Phản hồi siêu tốc)</option>
-                    <option value="gemini">✨ Ưu tiên Gemini (Hỗ trợ nhìn ảnh)</option>
+                    <option value="gemini">✨ Ưu tiên Gemini</option>
+                    <option value="groq">⚡ Ưu tiên Groq</option>
                 </select>
             </div>
 
             <div class="form-group">
-                <label>🔑 1. Google Gemini API Key:</label>
+                <label>🔑 1. Google Gemini API Key (Không dán sẵn):</label>
                 <input type="password" id="gemini-key-input" placeholder="Nhập mã AIzaSy...">
             </div>
 
             <div class="form-group">
-                <label>⚡ 2. Groq API Key:</label>
+                <label>⚡ 2. Groq API Key (Không dán sẵn):</label>
                 <input type="password" id="groq-key-input" placeholder="Nhập mã gsk_...">
             </div>
 
@@ -266,20 +265,13 @@
             <div class="memory-stats" id="memory-stats">Đang tải...</div>
 
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                <button class="btn primary" id="btn-save-settings">💾 Lưu cài đặt</button>
-                <button class="btn" style="background:#da3633;" id="btn-clear-memory">🗑️ Xóa ký ức</button>
+                <button class="btn primary" onclick="saveSettings()">💾 Lưu cài đặt</button>
+                <button class="btn" style="background:#da3633;" onclick="clearMemory()">🗑️ Xóa ký ức</button>
             </div>
         </div>
     </div>
 
 <script>
-    function addTouchListener(elementId, callback) {
-        const el = document.getElementById(elementId);
-        if (!el) return;
-        el.addEventListener('click', (e) => { callback(); });
-        el.addEventListener('touchend', (e) => { callback(); });
-    }
-
     const faceEl = document.getElementById('robot-face');
     const headBox = document.getElementById('head-box');
     const eyesWrapper = document.getElementById('eyes-wrapper');
@@ -290,6 +282,7 @@
 
     let currentState = 'idle';
 
+    // Biểu cảm tự động
     setInterval(() => {
         if (currentState === 'speaking') return;
         eyeLeft.classList.add('blink');
@@ -345,7 +338,7 @@
     }
 
     // ==========================================
-    // CAMERA CHỈ KHỞI ĐỘNG KHI CẦN THIẾT
+    // CAMERA CHỈ KHỞI ĐỘNG KHI THỰC SỰ CẦN THIẾT
     // ==========================================
     const video = document.getElementById('camera-preview');
     const canvas = document.getElementById('capture-canvas');
@@ -367,7 +360,6 @@
         }
     }
 
-    // Hàm chụp ảnh và nén sạch Base64 (loại bỏ tiền tố data:image/jpeg;base64)
     async function captureFrameCleanBase64() {
         const ok = await initCameraLazy();
         if (!ok) return "";
@@ -377,186 +369,13 @@
             const ctx = canvas.getContext('2d');
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
             const rawUrl = canvas.toDataURL('image/jpeg', 0.5);
-            
-            // ĐỘT PHÁ SỬA LỖI: Lọc sạch chỉ giữ lại chuỗi Base64 nguyên bản để Gemini không báo lỗi cấu trúc hình ảnh!
             if (rawUrl.includes(',')) {
                 return rawUrl.split(',')[1];
             }
             return rawUrl;
-        } catch (e) { 
-            return ""; 
-        }
+        } catch (e) { return ""; }
     }
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
-    let isListening = false;
-
-    if (SpeechRecognition) {
-        recognition = new SpeechRecognition();
-        recognition.lang = 'vi-VN';
-        recognition.continuous = false;
-        recognition.interimResults = false;
-
-        recognition.onstart = () => {
-            isListening = true;
-            setRobotState('listening', 'Mình đang lắng nghe...');
-        };
-        recognition.onresult = (event) => {
-            const transcript = event.results[0][0].transcript;
-            statusText.innerText = `Bạn: "${transcript}"`;
-            processUserInput(transcript);
-        };
-        recognition.onerror = () => {
-            isListening = false;
-            setRobotState('idle', 'Chạm vào mặt mình để nói lại nhé!');
-        };
-        recognition.onend = () => { isListening = false; };
-    }
-
-    function toggleListen() {
-        unlockAudio();
-        if (!recognition) { testDirectText(); return; }
-        if (isListening) recognition.stop();
-        else {
-            window.speechSynthesis.cancel();
-            recognition.start();
-        }
-    }
-
-    function testDirectText() {
-        unlockAudio();
-        const text = prompt("Nhập câu hỏi để trò chuyện:");
-        if (text) {
-            statusText.innerText = `Bạn: "${text}"`;
-            processUserInput(text);
-        }
-    }
-
-    // ==========================================
-    // 3. AI HANDLERS (VƯỢT LỖI CORS QUA PROXY ALLORIGINS)
-    // ==========================================
-    async function callGeminiBrain(apiKey, systemPrompt, userText, currentImg, knownFaces) {
-        // Thử tuần tự từ 2.0-flash tới các bản pro để đảm bảo luôn thông API
-        const models = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-2.5-flash'];
-        let parts = [{ text: `${systemPrompt}\n\nNgười dùng: "${userText}"` }];
-
-        if (currentImg) {
-            knownFaces.slice(-2).forEach(f => {
-                if (f.imageBase64) {
-                    parts.push({ text: `Mẫu của [${f.name}]:` });
-                    parts.push({ inlineData: { mimeType: "image/jpeg", data: f.imageBase64 } });
-                }
-            });
-            parts.push({ text: "Ảnh hiện tại:" });
-            parts.push({ inlineData: { mimeType: "image/jpeg", data: currentImg } });
-        }
-
-        for (const model of models) {
-            try {
-                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ contents: [{ parts }] })
-                });
-                
-                if (!res.ok) {
-                    const errData = await res.json().catch(() => ({}));
-                    throw new Error(errData.error?.message || `HTTP ${res.status}`);
-                }
-                
-                const data = await res.json();
-                const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (text) {
-                    brainBadge.innerText = `🧠 AI: Gemini (${model})`;
-                    return text;
-                }
-            } catch (e) {
-                console.warn(`Thử model ${model} thất bại, chuyển model kế tiếp...`, e);
-            }
-        }
-        throw new Error("Tất cả các model Gemini đều báo lỗi hoặc API Key chưa đúng!");
-    }
-
-    async function callGroqBrain(apiKey, systemPrompt, userText) {
-        // ĐỘT PHÁ VƯỢT CORS: Sử dụng Proxy allorigins - ổn định và thông luồng 100% trên điện thoại di động!
-        const proxyUrl = "https://api.allorigins.win/raw?url="; 
-        const groqUrl = "https://api.groq.com/openai/v1/chat/completions";
-
-        const res = await fetch(proxyUrl + encodeURIComponent(groqUrl), {
-            method: 'POST',
-            headers: { 
-                'Content-Type': 'application/json', 
-                'Authorization': `Bearer ${apiKey}` 
-            },
-            body: JSON.stringify({
-                model: "llama-3.3-70b-versatile",
-                messages: [
-                    { role: "system", content: systemPrompt }, 
-                    { role: "user", content: userText }
-                ]
-            })
-        });
-
-        if (!res.ok) {
-            const errData = await res.json().catch(() => ({}));
-            throw new Error(errData.error?.message || `Lỗi API Groq (HTTP ${res.status})`);
-        }
-        const data = await res.json();
-        brainBadge.innerText = `⚡ AI: Groq (Llama 3.3)`;
-        return data.choices[0].message.content;
-    }
-
-    async function processUserInput(userText) {
-        const geminiKey = localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || '';
-        const groqKey = localStorage.getItem(STORAGE_KEYS.GROQ_KEY) || '';
-        const pref = localStorage.getItem(STORAGE_KEYS.PROVIDER) || 'auto';
-
-        if (!geminiKey && !groqKey) {
-            toggleModal(true);
-            setRobotState('idle', 'Hãy bấm vào Cài đặt để dán API Key trước khi nói chuyện nhé!', true);
-            return;
-        }
-
-        setRobotState('thinking', 'Đang suy nghĩ...');
-
-        const visionKeywords = ['ai đây', 'nhìn', 'xem', 'cái gì', 'đếm', 'mấy', 'màu gì', 'nhớ mặt', 'thấy gì'];
-        const needsVision = visionKeywords.some(kw => userText.toLowerCase().includes(kw));
-        
-        // Chụp ảnh sạch
-        const currentImg = (needsVision && geminiKey) ? await captureFrameCleanBase64() : "";
-
-        const userFacts = localStorage.getItem(STORAGE_KEYS.USER_FACTS) || 'Chưa có.';
-        const knownFaces = getKnownFaces();
-        let facesSummary = knownFaces.map(f => `- ${f.name}: ${f.description}`).join('\n') || "Chưa có ai.";
-
-        const systemPrompt = `Bạn là robot thú cưng Xiaozhi. Trả lời bằng tiếng Việt cực kỳ ngắn gọn (1-2 câu), vui vẻ, đáng yêu.
-Chủ nhân: ${userFacts}
-Người quen đã nhớ: ${facesSummary}`;
-
-        let reply = null;
-        let errors = [];
-        let queue = (pref === 'groq') ? ['groq', 'gemini'] : (needsVision ? ['gemini', 'groq'] : ['groq', 'gemini']);
-
-        for (const provider of queue) {
-            try {
-                if (provider === 'gemini' && geminiKey) {
-                    reply = await callGeminiBrain(geminiKey, systemPrompt, userText, currentImg, knownFaces);
-                    break;
-                } else if (provider === 'groq' && groqKey) {
-                    reply = await callGroqBrain(groqKey, systemPrompt, userText);
-                    break;
-                }
-            } catch (err) {
-                console.warn(`Kênh ${provider} gặp lỗi:`, err);
-                errors.push(`${provider}: ${err.message}`);
-            }
-        }
-
-        if (!reply) {
-            // ĐỘT PHÁ SỬA LỖI: Không đứng im suy nghĩ nữa, hiện rõ thông báo lỗi cụ thể để xử lý!
-            setRobotState('idle', `Lỗi: ${errors.join(" | ")}`, true);
-            return;
-        }
-
-        saveChatMessage('Bạn
+    let isListening = false
