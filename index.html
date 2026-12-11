@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Xiaozhi Robot AI - Touch Unlocked</title>
+    <title>Xiaozhi Robot AI - Secured</title>
     <style>
         :root {
             --bg-color: #05070a;
@@ -27,10 +27,9 @@
             height: 100vh;
             height: 100dvh;
             overflow: hidden;
-            position: relative;
         }
 
-        /* --- KHU VỰC GƯƠNG MẶT ROBOT --- */
+        /* --- GƯƠNG MẶT ROBOT --- */
         .face-container {
             flex: 1;
             display: flex;
@@ -39,12 +38,11 @@
             align-items: center;
             position: relative;
             background: radial-gradient(circle at center, #0d1b2a 0%, #05070a 75%);
-            cursor: pointer;
             z-index: 1;
         }
 
-        /* KHÔNG CHO GƯƠNG MẶT VÀ TRẠNG THÁI CHỮ CẢN TRỞ CÚ CHẠM */
-        .head-box, .eyes-wrapper, .eye, .mouth, .status-text, .brain-badge, #camera-preview {
+        /* KHÔNG CHO BẤT KỲ THÀNH PHẦN GƯƠNG MẶT NÀO CHẶN CẢM ỨNG */
+        .head-box, .eyes-wrapper, .eye, .mouth, .status-text, .brain-badge, .camera-box {
             pointer-events: none !important;
         }
 
@@ -105,7 +103,7 @@
 
         .eye.blink { transform: scaleY(0.05) !important; }
 
-        /* BIỂU CẢM */
+        /* BIỂU CẢM CHUYỂN ĐỘNG */
         .face-container.listening .eye {
             background: linear-gradient(180deg, #80ffdb 0%, #00f5d4 100%);
             box-shadow: 0 0 45px rgba(0, 245, 212, 0.75);
@@ -135,41 +133,48 @@
         }
         .status-text.error { color: #ff6b6b; font-weight: bold; }
 
+        /* HUY HIỆU TRẠNG THÁI AI */
         .brain-badge {
             position: absolute; top: 12px; left: 12px;
             background: rgba(17, 21, 28, 0.85); border: 1px solid #30363d;
             padding: 5px 12px; border-radius: 20px; font-size: 0.8rem; color: #58a6ff;
-            z-index: 5;
+            z-index: 10;
         }
 
-        #camera-preview {
+        /* BỌC CAMERA TRÁNH TRÀN MÀNG PHỦ LÊN NÚT BẤM */
+        .camera-box {
             position: absolute; top: 12px; right: 12px;
-            width: 75px; height: 55px; border-radius: 8px;
+            width: 75px; height: 55px;
+            z-index: 10;
+            overflow: hidden;
+            border-radius: 8px;
             border: 1.5px solid rgba(0, 229, 255, 0.4);
+        }
+        #camera-preview {
+            width: 100%; height: 100%;
             object-fit: cover; opacity: 0.55;
-            z-index: 5;
         }
         #capture-canvas { display: none; }
 
-        /* --- THANH ĐIỀU KHIỂN ƯU TIÊN LỚP TRÊN CÙNG --- */
+        /* --- THANH ĐIỀU KHIỂN NỔI LÊN LỚP TRÊN CÙNG --- */
         .control-bar {
             background: var(--panel-bg); 
-            padding: 12px 10px; 
+            padding: 14px 10px; 
             display: flex;
             justify-content: space-around; 
             align-items: center; 
             border-top: 1px solid #21262d;
             position: relative;
-            z-index: 9999 !important; /* ĐẢM BẢO LUÔN BẤM ĐƯỢC */
+            z-index: 99999 !important; /* Đảm bảo luôn đứng đầu để cảm ứng nhạy */
         }
         .btn {
             background: #1c2128; color: var(--text-color); border: 1px solid #30363d;
-            padding: 12px 14px; border-radius: 10px; font-size: 0.9rem; cursor: pointer;
+            padding: 12px 15px; border-radius: 10px; font-size: 0.95rem; cursor: pointer;
             touch-action: manipulation;
-            font-weight: 500;
+            font-weight: bold;
         }
-        .btn:active { background: #30363d; transform: scale(0.96); }
-        .btn.primary { background: var(--accent); border-color: #2ea043; font-weight: bold; color: #fff; }
+        .btn:active { background: #30363d; transform: scale(0.95); }
+        .btn.primary { background: var(--accent); border-color: #2ea043; color: #fff; }
 
         /* --- MODAL CÀI ĐẶT --- */
         .modal {
@@ -177,79 +182,3 @@
             background: rgba(0,0,0,0.85); 
             display: none;
             justify-content: center; align-items: center; 
-            z-index: 10000; padding: 15px;
-        }
-        .modal.active { display: flex !important; }
-        .modal-content {
-            background: var(--panel-bg); width: 100%; max-width: 500px;
-            max-height: 85vh; border-radius: 14px; padding: 20px;
-            overflow-y: auto; border: 1px solid #30363d;
-            -webkit-overflow-scrolling: touch;
-        }
-        .modal-header {
-            display: flex; justify-content: space-between; align-items: center;
-            margin-bottom: 15px; border-bottom: 1px solid #30363d; padding-bottom: 10px;
-        }
-        .form-group { margin-bottom: 14px; }
-        .form-group label { display: block; margin-bottom: 5px; font-size: 0.88rem; color: #8b949e; }
-        .form-group input, .form-group textarea, .form-group select {
-            width: 100%; padding: 10px; background: #0d1117;
-            border: 1px solid #30363d; color: #fff; border-radius: 6px; font-size: 0.95rem;
-        }
-        .memory-stats {
-            background: #0d1117; padding: 10px; border-radius: 6px;
-            font-size: 0.84rem; margin-bottom: 12px; border: 1px solid #21262d;
-        }
-    </style>
-</head>
-<body>
-
-    <div class="brain-badge" id="brain-badge">🤖 AI: Chờ thiết lập</div>
-    <video id="camera-preview" autoplay playsinline muted></video>
-    <canvas id="capture-canvas"></canvas>
-
-    <!-- KHU VỰC GƯƠNG MẶT (CHẠM ĐỂ NÓI) -->
-    <div class="face-container" id="robot-face">
-        <div class="head-box" id="head-box">
-            <div class="eyes-wrapper" id="eyes-wrapper">
-                <div class="eye left" id="eye-left">
-                    <div class="eyelid-top"></div>
-                    <div class="eyelid-bottom"></div>
-                </div>
-                <div class="eye right" id="eye-right">
-                    <div class="eyelid-top"></div>
-                    <div class="eyelid-bottom"></div>
-                </div>
-            </div>
-            <div class="mouth" id="robot-mouth"></div>
-        </div>
-        <div class="status-text" id="status-text">Chạm vào màn hình để bắt đầu trò chuyện!</div>
-    </div>
-
-    <!-- THANH ĐIỀU KHUYỂN NÚT BẤM -->
-    <div class="control-bar">
-        <button class="btn primary" id="btn-talk">🎤 Nói chuyện</button>
-        <button class="btn" id="btn-face">📸 Nhớ mặt</button>
-        <button class="btn" id="btn-test">💬 Gõ thử</button>
-        <button class="btn" id="btn-settings">⚙️ Cài đặt</button>
-    </div>
-
-    <!-- MODAL CẤU HÌNH -->
-    <div class="modal" id="settings-modal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3>⚙️ Cấu hình Đa Bộ Não (Multi-AI)</h3>
-                <button class="btn" id="btn-close-modal">Đóng</button>
-            </div>
-
-            <div class="form-group">
-                <label>🎯 Chế độ ưu tiên Bộ não AI:</label>
-                <select id="provider-select">
-                    <option value="auto">🔄 Tự động (Tự chuyển khi lỗi)</option>
-                    <option value="gemini">✨ Ưu tiên Gemini</option>
-                    <option value="groq">⚡ Ưu tiên Groq</option>
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label>
