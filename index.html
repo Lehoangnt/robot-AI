@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Xiaozhi AI Robot v6.3 - Groq Auto Models</title>
+    <title>Xiaozhi AI Robot v6.4 - Groq Voice</title>
     <style>
         :root {
             --bg: #05070a;
@@ -382,6 +382,25 @@
     let recognition = null;
     let mediaRecorder = null;
     let audioChunks = [];
+    let availableVoices = [];
+
+    function unlockAudio() {
+        if ('speechSynthesis' in window) {
+            try {
+                window.speechSynthesis.resume();
+            } catch (e) {}
+        }
+    }
+
+    function loadVoices() {
+        if (!('speechSynthesis' in window)) return;
+        availableVoices = window.speechSynthesis.getVoices() || [];
+    }
+
+    if ('speechSynthesis' in window) {
+        loadVoices();
+        window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
 
     // --- 1. TIỆN ÍCH LƯU TRỮ ---
     function getList(key) {
@@ -611,6 +630,7 @@
     }
 
     async function runApiDiagnostics() {
+        unlockAudio();
         const key = document.getElementById('inp-groq').value.trim();
         if (!key) {
             diagBox.innerHTML = '⚠️ Bạn chưa dán Groq API Key vào ô phía trên.';
@@ -719,6 +739,7 @@
 
     // --- 6. GIAO TIẾP GROQ CHAT ---
     async function askGroq(userText) {
+        unlockAudio();
         const cfg = getConfig();
         if (!cfg.key || !cfg.model) {
             setReply('Chưa đủ cấu hình! Vào <b>[⚙️ Cài đặt API]</b>, dán Key và bấm <b>[🔄 Tải model]</b> rồi lưu lại nhé.', 'error');
@@ -775,6 +796,7 @@ Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (
     }
 
     function sendDirectText() {
+        unlockAudio();
         const inp = document.getElementById('direct-input');
         const text = inp.value.trim();
         if (!text) return;
@@ -788,25 +810,64 @@ Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (
             setMood('');
             return;
         }
-        window.speechSynthesis.cancel();
-        const cleanText = text.replace(/[*#_`~]/g, '');
-        const utter = new SpeechSynthesisUtterance(cleanText);
-        utter.lang = 'vi-VN';
-        utter.rate = 1.05;
 
-        utter.onstart = () => setMood('speaking');
-        utter.onend = () => setMood('');
-        utter.onerror = () => setMood('');
+        const cleanText = String(text || '')
+            .replace(/[*#_`~>]+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
 
-        window.speechSynthesis.speak(utter);
+        if (!cleanText) {
+            setMood('');
+            return;
+        }
+
+        try {
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.resume();
+
+            const utter = new SpeechSynthesisUtterance(cleanText);
+            const voices = availableVoices.length ? availableVoices : (window.speechSynthesis.getVoices() || []);
+            const viVoice = voices.find(v => /vi/i.test(v.lang));
+
+            if (viVoice) {
+                utter.voice = viVoice;
+                utter.lang = viVoice.lang;
+            } else {
+                utter.lang = 'vi-VN';
+            }
+
+            utter.rate = 1.0;
+            utter.pitch = 1.0;
+            utter.volume = 1.0;
+
+            utter.onstart = () => setMood('speaking');
+            utter.onend = () => setMood('');
+            utter.onerror = (e) => {
+                console.warn('TTS error:', e);
+                setMood('');
+            };
+
+            setTimeout(() => {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.resume();
+                }
+            }, 100);
+
+            window.speechSynthesis.speak(utter);
+        } catch (err) {
+            console.warn('Speak failed:', err);
+            setMood('');
+        }
     }
 
     function handleFaceClick(e) {
         if (e.target.closest('.reply-box')) return;
+        unlockAudio();
         toggleVoiceInput();
     }
 
     function toggleVoiceInput() {
+        unlockAudio();
         const cfg = getConfig();
         if (cfg.sttMode === 'whisper') {
             toggleWhisperRecording(cfg);
@@ -827,7 +888,9 @@ Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (
             return;
         }
 
-        window.speechSynthesis.cancel();
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+        }
         recognition = new SpeechRecognition();
         recognition.lang = 'vi-VN';
         recognition.interimResults = false;
@@ -874,7 +937,9 @@ Quy tắc: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, rõ ý (
         }
 
         try {
-            window.speechSynthesis.cancel();
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             audioChunks = [];
             mediaRecorder = new MediaRecorder(stream);
